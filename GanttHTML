@@ -1,0 +1,2687 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gantt Scheduler</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--surface:#1a1d27;--surface2:#22263a;--border:#2e3250;
+  --accent:#4f7cff;--accent2:#7c5cfc;--success:#22c55e;--warn:#f59e0b;
+  --danger:#ef4444;--text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --radius:8px;--radius-sm:4px;--shadow:0 4px 24px rgba(0,0,0,.45);
+  --ecd:#5cb85c;--acd:#f0ad4e;--done:#777;
+}
+html,body{height:100%;font-family:'Microsoft JhengHei UI','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--text);font-size:13px}
+body{display:flex;flex-direction:column;overflow:hidden}
+
+/* TOP BAR */
+#topbar{display:flex;align-items:center;gap:8px;padding:8px 14px;
+  background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+#topbar h1{font-size:15px;font-weight:700;color:var(--accent);margin-right:6px;white-space:nowrap}
+.btn{padding:5px 12px;border:none;border-radius:var(--radius-sm);cursor:pointer;
+  font-size:12px;font-weight:600;transition:filter .15s;white-space:nowrap;font-family:inherit}
+.btn:hover{filter:brightness(1.18)}
+.btn-primary  {background:var(--accent);color:#fff}
+.btn-success  {background:var(--success);color:#fff}
+.btn-warn     {background:var(--warn);color:#000}
+.btn-danger   {background:var(--danger);color:#fff}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-purple   {background:var(--accent2);color:#fff}
+.sep{width:1px;height:22px;background:var(--border);margin:0 2px}
+
+/* MAIN */
+#main{display:flex;flex:1;overflow:hidden}
+
+/* LEFT PANEL */
+#left-panel{width:250px;min-width:180px;background:var(--surface);
+  border-right:1px solid var(--border);overflow-y:auto;
+  padding:12px 10px;display:flex;flex-direction:column;gap:12px;flex-shrink:0}
+.panel-section{background:var(--surface2);border-radius:var(--radius);
+  padding:11px;border:1px solid var(--border)}
+.panel-section h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;
+  color:var(--accent);margin-bottom:9px}
+.form-row{display:flex;flex-direction:column;gap:3px;margin-bottom:7px}
+.form-row label{font-size:11px;color:var(--text2)}
+.form-row input,.form-row select,.form-row textarea{
+  background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);
+  color:var(--text);padding:5px 7px;font-size:12px;outline:none;width:100%;transition:border-color .15s;font-family:inherit}
+.form-row input:focus,.form-row select:focus,.form-row textarea:focus{border-color:var(--accent)}
+.form-row textarea{resize:vertical;min-height:90px;font-family:monospace;font-size:11px}
+.legend{display:flex;flex-direction:column;gap:5px}
+.legend-item{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--text2)}
+.legend-box{width:28px;height:13px;border-radius:2px;flex-shrink:0}
+
+/* RIGHT */
+#right-content{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+/* TABS */
+#tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.tab-btn{padding:8px 20px;background:transparent;border:none;color:var(--text2);
+  cursor:pointer;font-size:12px;font-weight:600;border-bottom:2px solid transparent;
+  transition:color .15s,border-color .15s;font-family:inherit}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-btn:hover{color:var(--text)}
+
+/* TAB CONTENT */
+.tab-pane{display:none;flex:1;overflow:hidden;flex-direction:column}
+.tab-pane.active{display:flex}
+
+/* TABLE WRAPPER */
+#table-wrapper{flex:1;overflow:auto}
+table.task-tbl{border-collapse:collapse;min-width:100%;table-layout:auto}
+table.task-tbl thead tr{position:sticky;top:0;z-index:10}
+table.task-tbl thead th{
+  background:#161924;color:var(--accent);font-size:10px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.4px;padding:7px 5px;
+  border-bottom:2px solid var(--accent);white-space:nowrap;text-align:left;
+  border-right:1px solid var(--border)}
+table.task-tbl tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+table.task-tbl tbody tr:hover{background:var(--surface2)}
+table.task-tbl tbody td{padding:4px 4px;border-right:1px solid var(--border);vertical-align:middle}
+table.task-tbl tbody td input[type=text],
+table.task-tbl tbody td input[type=date],
+table.task-tbl tbody td select,
+table.task-tbl tbody td textarea{
+  background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);
+  color:var(--text);padding:3px 5px;font-size:12px;outline:none;width:100%;min-width:60px;
+  transition:border-color .15s,background .15s;font-family:inherit}
+table.task-tbl tbody td input:focus,
+table.task-tbl tbody td select:focus,
+table.task-tbl tbody td textarea:focus{border-color:var(--accent);background:var(--surface2)}
+table.task-tbl tbody td textarea{resize:none;min-height:40px;font-size:11px}
+
+.col-id   {width:40px;min-width:40px}
+.col-task {min-width:130px}
+.col-pri  {width:64px}
+.col-own  {min-width:80px}
+.col-date {width:115px;min-width:105px}
+.col-stat {width:96px}
+.col-note {min-width:150px}
+.col-link {min-width:120px;max-width:200px}
+.col-attach {min-width:100px;max-width:160px}
+.col-del  {width:36px;text-align:center}
+
+/* LINK / ATTACH cell helpers */
+.link-cell{display:flex;align-items:center;gap:4px}
+.link-cell input[type=text]{flex:1;min-width:0}
+.link-cell button,.attach-cell button{padding:2px 6px;font-size:11px;cursor:pointer;
+  background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm)}
+.link-cell button:hover,.attach-cell button:hover{border-color:var(--accent)}
+.attach-cell{display:flex;flex-direction:column;gap:3px}
+.attach-tag{display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:1px 5px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text2);max-width:140px}
+.attach-tag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attach-tag .att-del{cursor:pointer;color:var(--danger);font-weight:700;line-height:1}
+
+/* GANTT HEADER CHECKBOXES */
+.gantt-hdr-checks{display:flex;flex-direction:column;gap:5px}
+.gantt-hdr-checks label{font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px;cursor:pointer}
+.gantt-hdr-checks input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px}
+
+.tag-p1{color:var(--danger);font-weight:700}
+.tag-p2{color:var(--warn);font-weight:700}
+.tag-p3{color:var(--success);font-weight:700}
+.st-ns{background:#334155;color:var(--text2)}
+.st-ip{background:#1e3a5f;color:#60a5fa}
+.st-dn{background:#14532d;color:#4ade80}
+.st-bl{background:#450a0a;color:#f87171}
+.badge-status{display:inline-block;border-radius:10px;padding:2px 7px;
+  font-size:10px;font-weight:700;white-space:nowrap}
+
+/* GANTT TAB */
+#gantt-wrapper{flex:1;overflow:auto;padding:10px}
+#gantt-container{display:inline-block;min-width:100%}
+
+/* gantt table */
+table.gantt-tbl{border-collapse:collapse;font-size:11px;white-space:nowrap}
+table.gantt-tbl th,table.gantt-tbl td{border:1px solid #2e3250;padding:0}
+table.gantt-tbl .g-header-month{background:#8B0000;color:#fff;font-weight:700;
+  text-align:center;padding:3px 6px;font-size:11px}
+table.gantt-tbl .g-header-day{background:#c0c0c0;color:#222;text-align:center;
+  padding:2px 4px;font-size:10px;min-width:28px;width:28px}
+table.gantt-tbl .g-header-ww{background:#8B0000;color:#fff;font-weight:700;
+  text-align:center;padding:2px 4px;font-size:10px}
+table.gantt-tbl .g-task-name{background:#8B0000;color:#fff;font-weight:700;
+  padding:4px 8px;min-width:140px;text-align:left;font-size:12px}
+table.gantt-tbl .g-row-label{background:#f5f5f5;color:#333;padding:3px 8px;
+  font-size:11px;font-weight:600;min-width:50px;text-align:right}
+table.gantt-tbl .g-cell{min-width:28px;width:28px;height:22px;background:#fff}
+table.gantt-tbl .g-cell-ecd{background:#5cb85c}
+table.gantt-tbl .g-cell-acd{background:#f0ad4e}
+table.gantt-tbl .g-cell-done{background:#adb5bd;font-size:9px;color:#333;
+  text-align:center;vertical-align:middle}
+table.gantt-tbl .g-cell-weekend{background:#f0f0f0}
+
+/* QA */
+#qa-panel{background:var(--surface);border-top:1px solid var(--border);
+  padding:8px 14px;max-height:130px;overflow-y:auto;flex-shrink:0}
+#qa-panel h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--warn);margin-bottom:5px}
+#qa-content{font-size:12px;line-height:1.7;color:var(--text2)}
+.qa-ok{color:var(--success)}.qa-warn{color:var(--warn)}.qa-err{color:var(--danger)}
+
+/* TOAST */
+#toast{position:fixed;bottom:22px;right:22px;background:var(--surface2);
+  border:1px solid var(--accent);border-radius:var(--radius);padding:9px 16px;
+  font-size:13px;color:var(--text);box-shadow:var(--shadow);z-index:9999;
+  display:none;animation:fadein .2s}
+@keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+select option{background:#1a1d27}
+
+/* ============================================================
+   EXCEL THEME PICKER (左側面板 — 下拉選單)
+============================================================ */
+.xl-theme-select{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);
+  color:var(--text);padding:5px 7px;font-size:12px;outline:none;font-family:inherit;cursor:pointer;transition:border-color .15s}
+.xl-theme-select:focus{border-color:var(--accent)}
+.xl-theme-preview{display:flex;align-items:center;gap:4px;margin-top:6px;flex-wrap:wrap}
+.xl-theme-preview .sw{width:16px;height:16px;border-radius:3px;flex-shrink:0;border:1px solid rgba(255,255,255,.12)}
+.xl-theme-label{font-size:9px;color:var(--text3);margin-top:3px;line-height:1.4}
+.xl-variant-row{display:flex;gap:4px;margin-top:6px}
+.xl-variant-btn{flex:1;padding:3px 0;border:1px solid var(--border);border-radius:var(--radius-sm);
+  background:transparent;color:var(--text2);font-size:10px;cursor:pointer;font-family:inherit;transition:all .15s}
+.xl-variant-btn:hover{border-color:var(--accent);color:var(--text)}
+.xl-variant-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* ============================================================
+   THEME PICKER MODAL (html 介面主題，保留舊功能)
+============================================================ */
+.theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.theme-card{border-radius:6px;border:2px solid transparent;cursor:pointer;
+  overflow:hidden;transition:border-color .2s,transform .1s;position:relative}
+.theme-card:hover{transform:scale(1.03)}
+.theme-card.active{border-color:var(--accent)}
+.theme-card-bar{height:7px}
+.theme-card-body{padding:5px 7px;font-size:10px;font-weight:700;letter-spacing:.3px}
+.theme-card-swatches{display:flex;gap:3px;padding:0 7px 6px}
+.theme-card-swatch{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+
+/* ============================================================
+   PROJECT MODAL (保存/載入)
+============================================================ */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(3px);
+  z-index:10000;display:flex;align-items:center;justify-content:center;
+  animation:fadein .18s}
+.modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:24px 28px;min-width:380px;max-width:500px;width:90%;
+  box-shadow:0 16px 56px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:14px}
+.modal-box h2{font-size:15px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px}
+.modal-input{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);
+  color:var(--text);padding:8px 11px;font-size:13px;outline:none;width:100%;font-family:inherit;
+  transition:border-color .15s}
+.modal-input:focus{border-color:var(--accent)}
+.project-list{display:flex;flex-direction:column;gap:5px;max-height:280px;overflow-y:auto}
+.project-item{display:flex;align-items:center;gap:8px;padding:9px 11px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  cursor:pointer;transition:border-color .15s,background .15s}
+.project-item:hover{border-color:var(--accent);background:#1f2437}
+.project-item.selected{border-color:var(--accent);background:#1a2550}
+.project-item-name{flex:1;font-size:13px;font-weight:600;color:var(--text)}
+.project-item-meta{font-size:10px;color:var(--text3);white-space:nowrap}
+.project-item-del{background:none;border:none;color:var(--danger);cursor:pointer;
+  font-size:14px;padding:2px 4px;border-radius:3px;line-height:1;opacity:.6;transition:opacity .15s}
+.project-item-del:hover{opacity:1}
+.modal-empty{text-align:center;color:var(--text3);font-size:12px;padding:24px 0}
+.modal-row{display:flex;gap:8px}
+.modal-row .btn{flex:1}
+
+/* attach modal */
+.att-file-row{display:flex;align-items:center;gap:7px;padding:7px 10px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:5px}
+.att-file-icon{font-size:18px;flex-shrink:0}
+.att-file-name{font-size:11px;color:var(--text2);flex-shrink:0;width:160px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-file-path{flex:1;background:var(--bg);border:1px solid var(--border);
+  border-radius:var(--radius-sm);color:var(--text);padding:4px 8px;
+  font-size:11px;outline:none;font-family:inherit;transition:border-color .15s}
+.att-file-path:focus{border-color:var(--accent)}
+.att-file-del{background:none;border:none;color:var(--danger);cursor:pointer;
+  font-size:16px;padding:2px 4px;border-radius:3px;line-height:1;opacity:.7}
+.att-file-del:hover{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <h1>⚙ Gantt Scheduler</h1>
+  <button class="btn btn-primary"    onclick="addTask()">＋ 新增任務</button>
+  <div class="sep"></div>
+  <button class="btn btn-warn"       onclick="runQA()">⚠ 品質檢核</button>
+  <button class="btn btn-success"    onclick="exportVBS()" title="產出 VBS 腳本，執行後自動在 Excel 建立 Gantt Chart (.xlsm)">🖥 匯出 VBS 腳本</button>
+  <button class="btn btn-secondary"  onclick="copyMarkdown()">📋 複製 Markdown</button>
+  <div class="sep"></div>
+  <button class="btn btn-secondary"  onclick="openSaveModal()">💾 保存專案</button>
+  <button class="btn btn-secondary"  onclick="openLoadModal()">📂 載入專案</button>
+  <div class="sep"></div>
+  <button class="btn btn-purple"     onclick="openThemeModal()">🖥️ 介面主題</button>
+  <span id="current-project-label" style="font-size:11px;color:var(--text3);margin-left:4px"></span>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- LEFT -->
+  <div id="left-panel">
+    <div class="panel-section">
+      <h3>Gantt 設定</h3>
+      <div class="form-row">
+        <label>顯示起始日</label>
+        <input type="date" id="cfg-start">
+      </div>
+      <div class="form-row">
+        <label>顯示結束日</label>
+        <input type="date" id="cfg-end">
+      </div>
+      <div class="form-row">
+        <label>工作日（週末顯示灰底）</label>
+        <select id="cfg-workdays">
+          <option value="5">週一～週五</option>
+          <option value="6">週一～週六</option>
+          <option value="7">全週</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>表頭列顯示項目</label>
+        <div class="gantt-hdr-checks">
+          <label><input type="checkbox" id="chk-month" checked> 月份（Month）</label>
+          <label><input type="checkbox" id="chk-ww"    checked> 週別（WW）</label>
+          <label><input type="checkbox" id="chk-day"   checked> 日期（Day）</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>圖例 Legend</h3>
+      <div class="legend" id="legend-container">
+        <!-- 由 JS renderLegend() 動態產生 -->
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>📊 Excel 匯出主題</h3>
+      <select class="xl-theme-select" id="xl-theme-select" onchange="selectXlTheme(this.value)"></select>
+      <div id="xl-theme-preview" class="xl-theme-preview"></div>
+      <div id="xl-theme-label" class="xl-theme-label"></div>
+      <div class="xl-variant-row" id="xl-variant-row"></div>
+    </div>
+
+    <div class="panel-section">
+      <h3>快速匯入</h3>
+      <div class="form-row">
+        <label style="color:var(--text3);font-size:10px;line-height:1.6">
+          每行一筆，管線分隔：<br>
+          Task | P1/P2/P3 | Owner | ECD起 | ECD迄 | ACD起 | ACD迄 | Status | Progress | Note
+        </label>
+        <textarea id="import-text" placeholder="e.g.&#10;Tact time 24s測試|P1|Alice|2026-06-05|2026-06-05|2026-06-05|2026-06-05|Done|&#10;Tact time 24s TEI|P1|Bob|2026-06-05|2026-06-13|2026-06-05|2026-06-13|In Progress|"></textarea>
+      </div>
+      <button class="btn btn-primary" style="width:100%" onclick="importPaste()">匯入到列表</button>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div id="right-content">
+    <!-- TABS -->
+    <div id="tabs">
+      <button class="tab-btn active" onclick="switchTab('tab-tasks',this)">📋 任務列表</button>
+      <button class="tab-btn"        onclick="buildGantt()">📊 Gantt Chart</button>
+    </div>
+
+    <!-- TAB: TASKS -->
+    <div id="tab-tasks" class="tab-pane active">
+      <div id="table-wrapper">
+        <table class="task-tbl" id="task-table">
+          <thead>
+            <tr>
+              <th class="col-id">ID</th>
+              <th class="col-task">Task 代辦事項</th>
+              <th class="col-pri">Priority</th>
+              <th class="col-own">Owner 負責人</th>
+              <th class="col-date">ECD 開始<br><span style="font-weight:400;font-size:9px">預計完成起</span></th>
+              <th class="col-date">ECD 結束<br><span style="font-weight:400;font-size:9px">預計完成迄</span></th>
+              <th class="col-date">ACD 開始<br><span style="font-weight:400;font-size:9px">實際完成起</span></th>
+              <th class="col-date">ACD 結束<br><span style="font-weight:400;font-size:9px">實際完成迄</span></th>
+              <th class="col-stat">Status 狀態</th>
+              <th class="col-note">目前進度說明</th>
+              <th class="col-note">Risk / Note 備註</th>
+              <th class="col-link">🔗 Link 連結</th>
+              <th class="col-attach">📎 附件</th>
+              <th class="col-del">刪除</th>
+            </tr>
+          </thead>
+          <tbody id="task-tbody"></tbody>
+        </table>
+      </div>
+      <div id="qa-panel">
+        <h3>品質檢核 QA</h3>
+        <div id="qa-content"><span class="qa-ok">— 尚未執行品質檢核 —</span></div>
+      </div>
+    </div>
+
+    <!-- TAB: GANTT -->
+    <div id="tab-gantt" class="tab-pane">
+      <div id="gantt-wrapper">
+        <div id="gantt-container">
+          <div style="color:var(--text3);padding:40px;text-align:center">請按上方「📊 產生 Gantt」按鈕</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ============================================================
+     THEME MODAL
+============================================================ -->
+<div id="theme-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeThemeModal()">
+  <div class="modal-box" style="max-width:560px">
+    <h2>🎨 主題風格選擇</h2>
+    <div id="theme-grid" class="theme-grid"></div>
+    <div class="modal-row" style="margin-top:4px">
+      <button class="btn btn-secondary" onclick="closeThemeModal()">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     SAVE MODAL
+============================================================ -->
+<div id="save-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeSaveModal()">
+  <div class="modal-box">
+    <h2>💾 保存專案</h2>
+    <div style="font-size:11px;color:var(--text3);margin-top:-6px">輸入專案名稱後儲存，相同名稱將覆蓋舊資料</div>
+    <input id="save-name-input" class="modal-input" type="text" placeholder="例：GDL3 製程開發、RF廠驗收..." maxlength="60"
+      onkeydown="if(event.key==='Enter')doSave()">
+    <div style="font-size:11px;color:var(--text2);margin-top:-6px">已存在的專案（點擊快速填入名稱）：</div>
+    <div id="save-project-list" class="project-list"></div>
+    <div class="modal-row">
+      <button class="btn btn-secondary" onclick="closeSaveModal()">取消</button>
+      <button class="btn btn-success"   onclick="doSave()">💾 確認保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     LOAD MODAL
+============================================================ -->
+<div id="load-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeLoadModal()">
+  <div class="modal-box">
+    <h2>📂 載入專案</h2>
+    <div style="font-size:11px;color:var(--text3);margin-top:-6px">選擇要載入的專案，點擊後按確認</div>
+    <input id="load-search-input" class="modal-input" type="text" placeholder="🔍 搜尋專案名稱..."
+      oninput="renderLoadList(this.value)">
+    <div id="load-project-list" class="project-list"></div>
+    <div class="modal-row">
+      <button class="btn btn-secondary" onclick="closeLoadModal()">取消</button>
+      <button class="btn btn-primary"   onclick="doLoad()">📂 確認載入</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     ATTACH MODAL
+============================================================ -->
+<div id="attach-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeAttachModal()">
+  <div class="modal-box" style="max-width:640px">
+    <h2>📎 新增附件</h2>
+
+    <!-- 貼上路徑區（主要入口） -->
+    <div style="background:var(--bg);border:2px dashed var(--accent);border-radius:var(--radius);padding:12px 14px">
+      <div style="font-size:11px;color:var(--text2);margin-bottom:6px;font-weight:600">
+        📋 貼上完整路徑（每行一個，支援帶引號格式）
+      </div>
+      <textarea id="attach-paste-area" rows="3"
+        style="width:100%;background:transparent;border:none;outline:none;color:var(--text);font-size:12px;font-family:monospace;resize:vertical;min-height:56px"
+        placeholder='例：&#10;"D:\IT\SPC建立\report.xlsx"&#10;C:\Users\A2444\Desktop\Gantt.pptx'
+        oninput="onAttachPasteInput(this)"></textarea>
+      <div style="font-size:10px;color:var(--text3);margin-top:4px">
+        💡 在檔案總管按住 <b style="color:var(--warn)">Shift</b> + 右鍵 → <b style="color:var(--warn)">複製為路徑</b>，再貼到此處
+      </div>
+    </div>
+
+    <!-- 分隔線 -->
+    <div style="display:flex;align-items:center;gap:8px">
+      <div style="flex:1;height:1px;background:var(--border)"></div>
+      <span style="font-size:10px;color:var(--text3)">或</span>
+      <div style="flex:1;height:1px;background:var(--border)"></div>
+    </div>
+
+    <!-- 選取檔案（輔助，只取檔名，仍需貼路徑） -->
+    <input id="attach-file-input" type="file" multiple style="display:none" onchange="onAttachFilePicked(this)">
+    <button class="btn btn-secondary" style="align-self:flex-start;font-size:11px" onclick="document.getElementById('attach-file-input').click()">
+      📂 選取檔案（自動填入檔名，路徑仍需確認）
+    </button>
+
+    <!-- 已加入的附件清單 -->
+    <div id="attach-file-list" style="display:flex;flex-direction:column;gap:0;max-height:240px;overflow-y:auto;min-height:32px">
+      <div style="text-align:center;color:var(--text3);font-size:12px;padding:12px 0" id="attach-empty-hint">尚未加入任何附件</div>
+    </div>
+
+    <div class="modal-row">
+      <button class="btn btn-secondary" onclick="closeAttachModal()">取消</button>
+      <button class="btn btn-success"   onclick="confirmAttach()">✅ 確認加入</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   DATA
+================================================================ */
+let tasks = [];
+let _nextId = 1;
+
+function genId(){ return _nextId++; }
+
+function todayStr(){
+  return new Date().toISOString().slice(0,10);
+}
+
+function nDaysLater(n){
+  const d = new Date(); d.setDate(d.getDate()+n);
+  return d.toISOString().slice(0,10);
+}
+
+function defaultTask(ov){
+  return Object.assign({
+    id: genId(), task:'', priority:'P2', owner:'TBD',
+    ecdStart:'', ecdEnd:'', acdStart:'', acdEnd:'',
+    status:'Not Started', progress:'', note:'',
+    link:'', attachments:[]
+  }, ov);
+}
+
+/* ================================================================
+   SETTINGS
+================================================================ */
+function getSettings(){
+  return {
+    start:    document.getElementById('cfg-start').value || todayStr(),
+    end:      document.getElementById('cfg-end').value   || nDaysLater(30),
+    workdays: parseInt(document.getElementById('cfg-workdays').value),
+    showMonth: document.getElementById('chk-month').checked,
+    showWW:    document.getElementById('chk-ww').checked,
+    showDay:   document.getElementById('chk-day').checked
+  };
+}
+
+/* ================================================================
+   DATE UTILS
+================================================================ */
+function addDays(iso, n){
+  const d = new Date(iso+'T00:00:00'); d.setDate(d.getDate()+n);
+  return d.toISOString().slice(0,10);
+}
+
+function isWeekend(iso, workdays){
+  const dow = new Date(iso+'T00:00:00').getDay();
+  if(workdays===7) return false;
+  if(workdays===6) return dow===0;
+  return dow===0||dow===6;
+}
+
+function getWeekNumber(iso){
+  const d = new Date(iso+'T00:00:00');
+  d.setHours(0,0,0,0);
+  d.setDate(d.getDate()+4-(d.getDay()||7));
+  const yearStart = new Date(d.getFullYear(),0,1);
+  return Math.ceil((((d-yearStart)/86400000)+1)/7);
+}
+
+function dateRange(startIso, endIso){
+  const days=[];
+  let cur=startIso;
+  while(cur<=endIso){ days.push(cur); cur=addDays(cur,1); }
+  return days;
+}
+
+/* ================================================================
+   TABS
+================================================================ */
+function switchTab(id, btn){
+  document.querySelectorAll('.tab-pane').forEach(p=>{p.classList.remove('active')});
+  document.querySelectorAll('.tab-btn').forEach(b=>{b.classList.remove('active')});
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+/* ================================================================
+   RENDER TASK TABLE
+================================================================ */
+function esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function priClass(p){ return p==='P1'?'tag-p1':p==='P2'?'tag-p2':'tag-p3'; }
+function stClass(s){ return({'Not Started':'st-ns','In Progress':'st-ip','Done':'st-dn','Blocked':'st-bl'}[s]||'st-ns'); }
+
+function renderTable(){
+  const tbody = document.getElementById('task-tbody');
+  if(!tasks.length){
+    tbody.innerHTML='<tr><td colspan="14" style="text-align:center;color:var(--text3);padding:32px">尚無任務，請新增或匯入</td></tr>';
+    return;
+  }
+  tbody.innerHTML = tasks.map((t,idx)=>{
+    // attachments render
+    const atts = (t.attachments||[]);
+    const attTags = atts.map((a,ai)=>`<span class="attach-tag" title="${esc(a.path||a.name)}"><span>${esc(a.name)}</span><span class="att-del" onclick="removeAttach(${idx},${ai})">✕</span></span>`).join('');
+    return `
+    <tr data-idx="${idx}">
+      <td class="col-id"><input type="number" value="${esc(t.id)}" min="1" style="width:38px"
+        onchange="onField(${idx},'id',this.value,'num')"></td>
+      <td class="col-task"><input type="text" value="${esc(t.task)}"
+        onchange="onField(${idx},'task',this.value)"></td>
+      <td class="col-pri">
+        <select class="${priClass(t.priority)}" onchange="onField(${idx},'priority',this.value)">
+          <option value="P1" ${t.priority==='P1'?'selected':''}>P1</option>
+          <option value="P2" ${t.priority==='P2'?'selected':''}>P2</option>
+          <option value="P3" ${t.priority==='P3'?'selected':''}>P3</option>
+        </select></td>
+      <td class="col-own"><input type="text" value="${esc(t.owner)}"
+        onchange="onField(${idx},'owner',this.value)"></td>
+      <td class="col-date"><input type="date" value="${esc(t.ecdStart)}"
+        onchange="onField(${idx},'ecdStart',this.value)"></td>
+      <td class="col-date"><input type="date" value="${esc(t.ecdEnd)}"
+        onchange="onField(${idx},'ecdEnd',this.value)"></td>
+      <td class="col-date"><input type="date" value="${esc(t.acdStart)}"
+        onchange="onField(${idx},'acdStart',this.value)"></td>
+      <td class="col-date"><input type="date" value="${esc(t.acdEnd)}"
+        onchange="onField(${idx},'acdEnd',this.value)"></td>
+      <td class="col-stat">
+        <select class="badge-status ${stClass(t.status)}" onchange="onField(${idx},'status',this.value)">
+          <option value="Not Started" ${t.status==='Not Started'?'selected':''}>Not Started</option>
+          <option value="In Progress" ${t.status==='In Progress'?'selected':''}>In Progress</option>
+          <option value="Done"        ${t.status==='Done'?'selected':''}>Done</option>
+          <option value="Blocked"     ${t.status==='Blocked'?'selected':''}>Blocked</option>
+        </select></td>
+      <td class="col-note"><textarea onchange="onField(${idx},'progress',this.value)">${esc(t.progress??'')}</textarea></td>
+      <td class="col-note"><textarea onchange="onField(${idx},'note',this.value)">${esc(t.note)}</textarea></td>
+      <td class="col-link">
+        <div class="link-cell">
+          <input type="text" value="${esc(t.link||'')}" placeholder="資料夾路徑"
+            onchange="onField(${idx},'link',this.value)">
+          <button onclick="pickLink(${idx})" title="輸入資料夾路徑">📂</button>
+        </div>
+      </td>
+      <td class="col-attach">
+        <div class="attach-cell">
+          <div>${attTags||'<span style="font-size:10px;color:var(--text3)">無附件</span>'}</div>
+          <button onclick="pickAttach(${idx})" title="新增附件或圖片">＋ 附件</button>
+        </div>
+      </td>
+      <td class="col-del"><button class="btn btn-danger" style="padding:3px 7px;font-size:11px"
+        onclick="deleteTask(${idx})">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function onField(idx, field, value, type){
+  if(type==='num') value=parseInt(value);
+  if(field==='id'){
+    if(isNaN(value)||tasks.some((t,i)=>t.id===value&&i!==idx)){showToast('⚠ ID重複或無效');renderTable();return;}
+    tasks[idx].id=value; _nextId=Math.max(_nextId,value+1);
+  } else { tasks[idx][field]=value; }
+}
+
+function addTask(){ tasks.push(defaultTask()); renderTable(); }
+
+function deleteTask(idx){
+  tasks.splice(idx,1); renderTable(); runQA(false);
+}
+
+/* ================================================================
+   LINK PICKER & ATTACHMENT PICKER
+================================================================ */
+function pickLink(idx){
+  // 瀏覽器無法真正選取資料夾路徑，改為 prompt 讓使用者直接貼入路徑
+  const cur = tasks[idx].link || '';
+  const full = prompt('請輸入資料夾路徑（例：D:\\IT\\SPC建立）：', cur);
+  if(full !== null && full.trim()){
+    tasks[idx].link = full.trim();
+    renderTable();
+  }
+}
+
+let _attachTargetIdx = -1;
+let _attachPending = []; // [{name, path}]
+
+function pickAttach(idx){
+  _attachTargetIdx = idx;
+  // 預載目前已有的附件
+  _attachPending = (tasks[idx].attachments||[]).map(a=>({name:a.name, path:a.path||''}));
+  document.getElementById('attach-file-input').value = '';
+  document.getElementById('attach-paste-area').value = '';
+  renderAttachModal();
+  document.getElementById('attach-modal').style.display = 'flex';
+  // 自動聚焦貼上區
+  setTimeout(()=>document.getElementById('attach-paste-area').focus(), 80);
+}
+
+function closeAttachModal(){
+  document.getElementById('attach-modal').style.display = 'none';
+  _attachPending = [];
+  _attachTargetIdx = -1;
+}
+
+// 解析路徑字串 → 取得檔名
+function _pathToName(p){
+  // 去除前後引號
+  p = p.replace(/^["']+|["']+$/g, '').trim();
+  // 取最後一段（Windows \ 或 / 分隔）
+  const parts = p.split(/[/\\]/);
+  return parts[parts.length - 1] || p;
+}
+
+// 貼上路徑文字框：即時解析每行路徑，加入 pending 清單
+function onAttachPasteInput(el){
+  const lines = el.value.split(/\r?\n/).map(l=>l.trim()).filter(l=>l);
+  lines.forEach(raw=>{
+    const path = raw.replace(/^["']+|["']+$/g, '').trim();
+    if(!path) return;
+    const name = _pathToName(path);
+    // 避免重複
+    if(!_attachPending.find(p=>p.path === path)){
+      _attachPending.push({ name, path });
+    }
+  });
+  if(lines.length){
+    el.value = ''; // 清空貼上區，已解析到清單
+    renderAttachModal();
+  }
+}
+
+function renderAttachModal(){
+  const list = document.getElementById('attach-file-list');
+  if(!_attachPending.length){
+    list.innerHTML = '<div style="text-align:center;color:var(--text3);font-size:12px;padding:12px 0" id="attach-empty-hint">尚未加入任何附件</div>';
+    return;
+  }
+  list.innerHTML = _attachPending.map((f,i)=>{
+    const ext = (f.name.split('.').pop()||'').toLowerCase();
+    const icon = ['jpg','jpeg','png','gif','bmp','webp'].includes(ext)?'🖼️':
+                 ['pdf'].includes(ext)?'📄':
+                 ['xls','xlsx','xlsm'].includes(ext)?'📊':
+                 ['doc','docx'].includes(ext)?'📝':
+                 ['ppt','pptx'].includes(ext)?'📑':
+                 ['zip','rar','7z'].includes(ext)?'🗜️':'📁';
+    // 路徑有效性判斷（有 \ 或 / 且長度>3）
+    const pathOk = f.path && (f.path.includes('\\') || f.path.includes('/')) && f.path.length > 3;
+    return `<div class="att-file-row">
+      <span class="att-file-icon">${icon}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(f.name)}">${esc(f.name)}</div>
+        <div style="font-size:10px;color:${pathOk?'var(--success)':'var(--warn)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:monospace" title="${esc(f.path)}">${pathOk?'✔ ':'⚠ '}${esc(f.path)||'路徑未設定'}</div>
+      </div>
+      <button class="att-file-del" onclick="removeAttachPending(${i})" title="移除">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function removeAttachPending(i){
+  _attachPending.splice(i,1);
+  renderAttachModal();
+}
+
+// 選取檔案：只取檔名，路徑用 paste 補充
+function onAttachFilePicked(input){
+  if(!input.files.length) return;
+  Array.from(input.files).forEach(f=>{
+    if(!_attachPending.find(p=>p.name===f.name)){
+      _attachPending.push({ name: f.name, path: '' });
+    }
+  });
+  renderAttachModal();
+  // 提示使用者去貼路徑
+  const pa = document.getElementById('attach-paste-area');
+  if(pa){ pa.focus(); pa.placeholder = '請將上方檔案的完整路徑貼到此處...'; }
+}
+
+function confirmAttach(){
+  if(_attachTargetIdx < 0) return;
+  const valid = _attachPending.filter(f=>f.path && f.path.trim() && f.path.length > 3);
+  const invalid = _attachPending.filter(f=>!f.path || f.path.trim().length <= 3);
+  if(invalid.length > 0 && valid.length === 0){
+    showToast('⚠ 請先貼上完整路徑');
+    document.getElementById('attach-paste-area').focus();
+    return;
+  }
+  if(invalid.length > 0){
+    if(!confirm(`有 ${invalid.length} 個附件路徑未設定，將略過這些項目。確定繼續嗎？`)) return;
+  }
+  tasks[_attachTargetIdx].attachments = valid.map(f=>({
+    name: f.name,
+    path: f.path.trim()
+  }));
+  renderTable();
+  closeAttachModal();
+  showToast(`✅ 已加入 ${valid.length} 個附件`);
+}
+
+function removeAttach(idx, ai){
+  if(!tasks[idx].attachments) return;
+  tasks[idx].attachments.splice(ai, 1);
+  renderTable();
+}
+
+/* ================================================================
+   IMPORT
+================================================================ */
+function importPaste(){
+  const raw = document.getElementById('import-text').value.trim();
+  if(!raw){showToast('⚠ 匯入欄位為空');return;}
+  let count=0;
+  raw.split('\n').filter(l=>l.trim()).forEach(line=>{
+    const p=line.split('|');
+    const task=(p[0]||'').trim(); if(!task)return;
+    const priR=(p[1]||'').trim().toUpperCase();
+    const pri=['P1','P2','P3'].includes(priR)?priR:'P2';
+    const owner=(p[2]||'TBD').trim()||'TBD';
+    const ecdStart=(p[3]||'').trim(), ecdEnd=(p[4]||'').trim();
+    const acdStart=(p[5]||'').trim(), acdEnd=(p[6]||'').trim();
+    const status=(p[7]||'Not Started').trim()||'Not Started';
+    const progress=(p[8]||'').trim();
+    const note=(p[9]||'').trim();
+    tasks.push(defaultTask({task,priority:pri,owner,ecdStart,ecdEnd,acdStart,acdEnd,status,progress,note}));
+    count++;
+  });
+  document.getElementById('import-text').value='';
+  renderTable(); showToast(`✅ 已匯入 ${count} 筆`);
+}
+
+/* ================================================================
+   QA
+================================================================ */
+function runQA(rerender=true){
+  let noECD=0, noOwner=0, acdBeforeECD=0;
+  tasks.forEach(t=>{
+    if(!t.ecdStart||!t.ecdEnd) noECD++;
+    if(!t.owner||t.owner.trim()==='TBD') noOwner++;
+    if(t.ecdEnd&&t.acdEnd&&t.acdEnd<t.ecdEnd) acdBeforeECD++;
+  });
+  if(rerender) renderTable();
+  const row=(ok,msg)=>`<div class="${ok?'qa-ok':'qa-err'}">${ok?'✅':'❌'} ${msg}</div>`;
+  const warn=msg=>`<div class="qa-warn">⚠ ${msg}</div>`;
+  document.getElementById('qa-content').innerHTML=[
+    `<div style="color:var(--text2);font-size:11px;margin-bottom:3px">總任務：<b style="color:var(--text)">${tasks.length}</b></div>`,
+    noECD  ? row(false,`ECD 日期缺漏：${noECD} 筆`)         : row(true,'ECD 日期全數填寫'),
+    noOwner? warn(`Owner 為 TBD：${noOwner} 筆`)            : row(true,'Owner 全數指派'),
+    acdBeforeECD? warn(`ACD 早於 ECD：${acdBeforeECD} 筆`)  : row(true,'ACD/ECD 時序正常'),
+  ].join('');
+  if(rerender) showToast('✅ 品質檢核完成');
+}
+
+/* ================================================================
+   BUILD GANTT (HTML preview)
+================================================================ */
+function buildGantt(){
+  const s = getSettings();
+  if(!s.start||!s.end||s.start>s.end){showToast('⚠ 請設定正確的顯示起訖日');return;}
+  if(!s.showMonth && !s.showWW && !s.showDay){
+    alert('請至少勾選一項表頭列顯示項目（月份 / 週別 / 日期）');
+    return;
+  }
+  const allDays = dateRange(s.start, s.end);
+  const wds  = s.workdays;
+
+  // ============================================================
+  // 最小單位決定「格」的粒度：
+  //   有日期 → 每天 1 格
+  //   月份+週別 → 每週 1 格
+  //   只有月份 → 每月 1 格
+  // ============================================================
+  let granularity = 'day'; // default
+  if(!s.showDay && s.showWW) granularity = 'week';
+  if(!s.showDay && !s.showWW && s.showMonth) granularity = 'month';
+
+  // 產生格子 slots
+  let slots = []; // each {label, startIso, endIso, days:[iso...]}
+  if(granularity === 'day'){
+    slots = allDays.map(d=>({label:parseInt(d.slice(8)), startIso:d, endIso:d, days:[d]}));
+  } else if(granularity === 'week'){
+    let curSlot = null, prevWW = '';
+    allDays.forEach(d=>{
+      const ww = getWeekNumber(d);
+      const yww = d.slice(0,4)+'-W'+String(ww).padStart(2,'0');
+      if(yww !== prevWW){
+        if(curSlot) slots.push(curSlot);
+        const lbl = d.slice(2,4)+'.'+String(ww).padStart(2,'0');
+        curSlot = {label:lbl, startIso:d, endIso:d, days:[d]};
+        prevWW = yww;
+      } else {
+        curSlot.endIso = d;
+        curSlot.days.push(d);
+      }
+    });
+    if(curSlot) slots.push(curSlot);
+  } else { // month
+    let curSlot = null, prevMon = '';
+    allDays.forEach(d=>{
+      const mon = d.slice(0,7);
+      if(mon !== prevMon){
+        if(curSlot) slots.push(curSlot);
+        const name = new Date(mon+'-01').toLocaleString('en',{month:'long'});
+        curSlot = {label:name, startIso:d, endIso:d, days:[d]};
+        prevMon = mon;
+      } else {
+        curSlot.endIso = d;
+        curSlot.days.push(d);
+      }
+    });
+    if(curSlot) slots.push(curSlot);
+  }
+
+  // 計算要顯示幾列 header
+  const hdrRows = (s.showMonth?1:0)+(s.showWW?1:0)+(s.showDay?1:0);
+
+  // --- 計算 month groups (以 slot 為單位) ---
+  let mGroups=[];
+  if(s.showMonth){
+    let mPrev='', mCount=0;
+    slots.forEach(sl=>{
+      const mon = sl.startIso.slice(0,7);
+      if(mon!==mPrev){ if(mPrev) mGroups.push({mon:mPrev,span:mCount}); mPrev=mon; mCount=1; }
+      else mCount++;
+    });
+    mGroups.push({mon:mPrev,span:mCount});
+  }
+
+  // --- 計算 WW groups (以 slot 為單位，只在 granularity=day 時才需要 group) ---
+  let wwGroups=[];
+  if(s.showWW){
+    if(granularity === 'day'){
+      let wwPrev='', wwCount=0, wwLabel='';
+      slots.forEach(sl=>{
+        const ww = getWeekNumber(sl.startIso);
+        const yww = sl.startIso.slice(0,4)+'-W'+String(ww).padStart(2,'0');
+        const lbl = sl.startIso.slice(2,4)+'.'+String(ww).padStart(2,'0');
+        if(yww!==wwPrev){
+          if(wwPrev) wwGroups.push({label:wwLabel,span:wwCount});
+          wwPrev=yww; wwCount=1; wwLabel=lbl;
+        } else wwCount++;
+      });
+      wwGroups.push({label:wwLabel,span:wwCount});
+    }
+    // 若 granularity=week，則每個 slot 就是一個 WW，不需要額外 group header
+  }
+
+  // --- Header rows (順序：月份 → 週別 → 日期) ---
+  let headerRows = [];
+
+  if(s.showMonth){
+    if(granularity === 'month'){
+      // 月份粒度：每格就是一個月，header 顯示月名
+      headerRows.push(slots.map(sl=>`<th class="g-header-month">${sl.label}</th>`).join(''));
+    } else {
+      headerRows.push(mGroups.map(m=>{
+        const name=new Date(m.mon+'-01').toLocaleString('en',{month:'long'});
+        return `<th class="g-header-month" colspan="${m.span}">${name}</th>`;
+      }).join(''));
+    }
+  }
+  if(s.showWW){
+    if(granularity === 'week'){
+      // 週別粒度：每格就是一個 WW，header 直接用 slot label
+      headerRows.push(slots.map(sl=>`<th class="g-header-ww">${sl.label}</th>`).join(''));
+    } else if(granularity === 'day'){
+      headerRows.push(wwGroups.map(w=>`<th class="g-header-ww" colspan="${w.span}">${w.label}</th>`).join(''));
+    }
+  }
+  if(s.showDay){
+    headerRows.push(slots.map(sl=>{
+      const wk=isWeekend(sl.startIso,wds);
+      const bg=wk?'background:#e0e0e0':'';
+      return `<th class="g-header-day" style="${bg}">${sl.label}</th>`;
+    }).join(''));
+  }
+
+  // Build thead — first row has the "Gantt Chart" + WW label merged cell
+  let theadHtml = '';
+  headerRows.forEach((cells, ri)=>{
+    if(ri === 0){
+      theadHtml += `<tr>
+        <th class="g-task-name" rowspan="${hdrRows}" style="vertical-align:middle;min-width:140px">Gantt Chart</th>
+        <th class="g-header-ww" rowspan="${hdrRows}" style="vertical-align:middle;min-width:38px">WW</th>
+        ${cells}</tr>`;
+    } else {
+      theadHtml += `<tr>${cells}</tr>`;
+    }
+  });
+
+  // --- Task rows ---
+  let taskRowsHtml='';
+  tasks.forEach(t=>{
+    let ecdCells='', acdCells='';
+    slots.forEach(sl=>{
+      // 判斷此 slot 內是否有任何天落在 ECD/ACD 範圍
+      const hasEcd = t.ecdStart && t.ecdEnd && sl.days.some(d=>d>=t.ecdStart&&d<=t.ecdEnd);
+      const hasAcd = t.acdStart && t.acdEnd && sl.days.some(d=>d>=t.acdStart&&d<=t.acdEnd);
+      const wk = (granularity==='day') ? isWeekend(sl.startIso, wds) : false;
+      const wkCls = wk ? 'g-cell-weekend' : '';
+
+      if(hasEcd){
+        ecdCells += t.status==='Done'
+          ? `<td class="g-cell g-cell-done">Done</td>`
+          : `<td class="g-cell g-cell-ecd"></td>`;
+      } else { ecdCells += `<td class="g-cell ${wkCls}"></td>`; }
+
+      if(hasAcd){
+        acdCells += t.status==='Done'
+          ? `<td class="g-cell g-cell-done">Done</td>`
+          : `<td class="g-cell g-cell-acd"></td>`;
+      } else { acdCells += `<td class="g-cell ${wkCls}"></td>`; }
+    });
+
+    taskRowsHtml+=`
+      <tr>
+        <td class="g-task-name" rowspan="2" style="vertical-align:middle">${esc(t.task)}</td>
+        <td class="g-row-label">ECD</td>${ecdCells}
+      </tr>
+      <tr>
+        <td class="g-row-label">ACD</td>${acdCells}
+      </tr>`;
+  });
+
+  if(!tasks.length){
+    taskRowsHtml=`<tr><td colspan="${slots.length+2}" style="text-align:center;color:#999;padding:20px">尚無任務</td></tr>`;
+  }
+
+  const html=`
+    <table class="gantt-tbl">
+      <thead>${theadHtml}</thead>
+      <tbody>${taskRowsHtml}</tbody>
+    </table>`;
+
+  document.getElementById('gantt-container').innerHTML=html;
+  switchTab('tab-gantt', document.querySelectorAll('.tab-btn')[1]);
+  showToast('✅ Gantt 已產生');
+}
+
+/* ================================================================
+   EXPORT EXCEL (SpreadsheetML XML)
+================================================================ */
+function exportExcel(){
+  if(!tasks.length){showToast('⚠ 尚無任務');return;}
+  const s = getSettings();
+  const start = s.start || todayStr();
+  const end   = s.end   || nDaysLater(30);
+  if(start>end){showToast('⚠ 請設定正確的顯示起訖日');return;}
+  const days = dateRange(start, end);
+  const wds  = s.workdays;
+
+  const C_ECD     = '5cb85c';
+  const C_ACD     = 'f0ad4e';
+  const C_DONE    = 'adb5bd';
+  const C_WEEKEND = 'e8e8e8';
+  const C_HDR     = '8B0000';
+  const C_DAY     = 'c0c0c0';
+  const C_DAYWK   = 'd5d5d5';
+  const C_LABEL   = 'f0f0f0';
+  const C_TASKN   = 'c00000';
+  const C_TASKN2  = 'd94040';
+
+  const bdr = `<Borders>
+    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>
+    <Border ss:Position="Left"   ss:LineStyle="Continuous" ss:Weight="1"/>
+    <Border ss:Position="Right"  ss:LineStyle="Continuous" ss:Weight="1"/>
+    <Border ss:Position="Top"    ss:LineStyle="Continuous" ss:Weight="1"/>
+  </Borders>`;
+
+  const styles = `<Styles>
+    <Style ss:ID="Default">
+      <Alignment ss:Vertical="Center"/>
+      <Font ss:FontName="Calibri" ss:Size="10"/>
+    </Style>
+    <Style ss:ID="s_hdr">
+      <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+      <Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#${C_HDR}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_day">
+      <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+      <Font ss:FontName="Calibri" ss:Size="9"/>
+      <Interior ss:Color="#${C_DAY}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_daywk">
+      <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+      <Font ss:FontName="Calibri" ss:Size="9"/>
+      <Interior ss:Color="#${C_DAYWK}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_ecd">
+      <Interior ss:Color="#${C_ECD}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_acd">
+      <Interior ss:Color="#${C_ACD}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_done">
+      <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+      <Font ss:FontName="Calibri" ss:Size="8"/>
+      <Interior ss:Color="#${C_DONE}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_wkend">
+      <Interior ss:Color="#${C_WEEKEND}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_empty">${bdr}</Style>
+    <Style ss:ID="s_tn_ecd">
+      <Alignment ss:Horizontal="Left" ss:Vertical="Center" ss:WrapText="1"/>
+      <Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#${C_TASKN}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_tn_acd">
+      <Alignment ss:Horizontal="Left" ss:Vertical="Center" ss:WrapText="1"/>
+      <Font ss:FontName="Calibri" ss:Size="10" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#${C_TASKN2}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_label">
+      <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+      <Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1"/>
+      <Interior ss:Color="#${C_LABEL}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_ih">
+      <Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#${C_HDR}" ss:Pattern="Solid"/>${bdr}
+    </Style>
+    <Style ss:ID="s_id">${bdr}
+      <Font ss:FontName="Calibri" ss:Size="10"/>
+    </Style>
+  </Styles>`;
+
+  // Column widths
+  let colDefs = `<Column ss:Width="130"/><Column ss:Width="36"/>`;
+  days.forEach(()=>{ colDefs+=`<Column ss:Width="18"/>`; });
+
+  // --- Month row ---
+  let mGroups=[],mPrev='',mCnt=0;
+  days.forEach(d=>{ const m=d.slice(0,7); if(m!==mPrev){if(mPrev)mGroups.push({m:mPrev,n:mCnt});mPrev=m;mCnt=1;}else mCnt++; });
+  mGroups.push({m:mPrev,n:mCnt});
+
+  let mRow=`<Row ss:Height="15"><Cell ss:StyleID="s_hdr"><Data ss:Type="String">Gantt Chart</Data></Cell><Cell ss:StyleID="s_hdr"><Data ss:Type="String">WW</Data></Cell>`;
+  mGroups.forEach(g=>{
+    const name=new Date(g.m+'-01').toLocaleString('en',{month:'long'});
+    mRow+=`<Cell ss:StyleID="s_hdr"${g.n>1?` ss:MergeAcross="${g.n-1}"`:''}><Data ss:Type="String">${name}</Data></Cell>`;
+    for(let i=1;i<g.n;i++) mRow+=`<Cell ss:Index="${999}"/>`; // skip merged
+  });
+  mRow+='</Row>';
+
+  // Rebuild without ss:Index trick — just emit one cell per group (MergeAcross handles it)
+  mRow=`<Row ss:Height="15"><Cell ss:StyleID="s_hdr"><Data ss:Type="String">Gantt Chart</Data></Cell><Cell ss:StyleID="s_hdr"><Data ss:Type="String">WW</Data></Cell>`;
+  mGroups.forEach(g=>{
+    const name=new Date(g.m+'-01').toLocaleString('en',{month:'long'});
+    mRow+=g.n>1
+      ?`<Cell ss:StyleID="s_hdr" ss:MergeAcross="${g.n-1}"><Data ss:Type="String">${name}</Data></Cell>`
+      :`<Cell ss:StyleID="s_hdr"><Data ss:Type="String">${name}</Data></Cell>`;
+  });
+  mRow+='</Row>';
+
+  // --- Day row ---
+  let dRow=`<Row ss:Height="13"><Cell ss:StyleID="s_hdr"><Data ss:Type="String"></Data></Cell><Cell ss:StyleID="s_hdr"><Data ss:Type="String"></Data></Cell>`;
+  days.forEach(d=>{ const wk=isWeekend(d,wds); dRow+=`<Cell ss:StyleID="${wk?'s_daywk':'s_day'}"><Data ss:Type="Number">${parseInt(d.slice(8))}</Data></Cell>`; });
+  dRow+='</Row>';
+
+  // --- WW row ---
+  let wwGroups=[],wwP='',wwC=0,wwL='';
+  days.forEach(d=>{ const ww=getWeekNumber(d); const yww=d.slice(0,4)+'-W'+String(ww).padStart(2,'0'); const lbl=d.slice(2,4)+'.'+String(ww).padStart(2,'0'); if(yww!==wwP){if(wwP)wwGroups.push({label:wwL,n:wwC});wwP=yww;wwC=1;wwL=lbl;}else wwC++; });
+  wwGroups.push({label:wwL,n:wwC});
+
+  let wwRow=`<Row ss:Height="13"><Cell ss:StyleID="s_hdr"><Data ss:Type="String"></Data></Cell><Cell ss:StyleID="s_hdr"><Data ss:Type="String"></Data></Cell>`;
+  wwGroups.forEach(w=>{
+    wwRow+=w.n>1
+      ?`<Cell ss:StyleID="s_hdr" ss:MergeAcross="${w.n-1}"><Data ss:Type="String">${w.label}</Data></Cell>`
+      :`<Cell ss:StyleID="s_hdr"><Data ss:Type="String">${w.label}</Data></Cell>`;
+  });
+  wwRow+='</Row>';
+
+  // --- Task rows (ECD row + ACD row, no MergeDown) ---
+  let taskRows='';
+  tasks.forEach(t=>{
+    // ECD row
+    let ecdRow=`<Row ss:Height="18"><Cell ss:StyleID="s_tn_ecd"><Data ss:Type="String">${xmlEsc(t.task)}</Data></Cell><Cell ss:StyleID="s_label"><Data ss:Type="String">ECD</Data></Cell>`;
+    days.forEach(d=>{
+      const wk=isWeekend(d,wds);
+      if(t.ecdStart&&t.ecdEnd&&d>=t.ecdStart&&d<=t.ecdEnd){
+        ecdRow+=t.status==='Done'
+          ?`<Cell ss:StyleID="s_done"><Data ss:Type="String">Done</Data></Cell>`
+          :`<Cell ss:StyleID="s_ecd"><Data ss:Type="String"></Data></Cell>`;
+      } else {
+        ecdRow+=`<Cell ss:StyleID="${wk?'s_wkend':'s_empty'}"><Data ss:Type="String"></Data></Cell>`;
+      }
+    });
+    ecdRow+='</Row>';
+
+    // ACD row
+    let acdRow=`<Row ss:Height="18"><Cell ss:StyleID="s_tn_acd"><Data ss:Type="String">${xmlEsc(t.task)}</Data></Cell><Cell ss:StyleID="s_label"><Data ss:Type="String">ACD</Data></Cell>`;
+    days.forEach(d=>{
+      const wk=isWeekend(d,wds);
+      if(t.acdStart&&t.acdEnd&&d>=t.acdStart&&d<=t.acdEnd){
+        acdRow+=t.status==='Done'
+          ?`<Cell ss:StyleID="s_done"><Data ss:Type="String">Done</Data></Cell>`
+          :`<Cell ss:StyleID="s_acd"><Data ss:Type="String"></Data></Cell>`;
+      } else {
+        acdRow+=`<Cell ss:StyleID="${wk?'s_wkend':'s_empty'}"><Data ss:Type="String"></Data></Cell>`;
+      }
+    });
+    acdRow+='</Row>';
+
+    taskRows+=ecdRow+acdRow;
+  });
+
+  // --- Info sheet ---
+  const iHdrs=['ID','Task 代辦事項','Priority','Owner','ECD 開始','ECD 結束','ACD 開始','ACD 結束','Status','Risk/Note'];
+  let iHdr='<Row ss:Height="15">'+iHdrs.map(h=>`<Cell ss:StyleID="s_ih"><Data ss:Type="String">${xmlEsc(h)}</Data></Cell>`).join('')+'</Row>';
+  let iRows=tasks.map(t=>`<Row ss:Height="15">
+    <Cell ss:StyleID="s_id"><Data ss:Type="Number">${t.id}</Data></Cell>
+    <Cell ss:StyleID="s_id"><Data ss:Type="String">${xmlEsc(t.task)}</Data></Cell>
+    <Cell ss:StyleID="s_id"><Data ss:Type="String">${xmlEsc(t.priority)}</Data></Cell>
+    <Cell ss:StyleID="s_id"><Data ss:Type="String">${xmlEsc(t.owner)}</Data></Cell>
+    <Cell ss:StyleID="s_id"><Data ss:Type="String">${xmlEsc(t.ecdStart)}</Data></Cell>
+    <Cell ss:StyleID="s_id"><Data ss:Type="String">${xmlEsc(t.ecdEnd)}</Data></Cell>
+    <Cell ss:StyleID="s_id"><Data ss:Type="String">${xmlEsc(t.acdStart)}</Data></Cell>
+    <Cell ss:StyleID="s_id"><Data ss:Type="String">${xmlEsc(t.acdEnd)}</Data></Cell>
+    <Cell ss:StyleID="s_id"><Data ss:Type="String">${xmlEsc(t.status)}</Data></Cell>
+    <Cell ss:StyleID="s_id"><Data ss:Type="String">${xmlEsc(t.note)}</Data></Cell>
+  </Row>`).join('');
+
+  const xml=`<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns:o="urn:schemas-microsoft-com:office:office">
+  <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
+    <Title>PMO Gantt</Title>
+  </DocumentProperties>
+  ${styles}
+  <Worksheet ss:Name="Gantt Chart">
+    <Table>${colDefs}${mRow}${dRow}${wwRow}${taskRows}</Table>
+    <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+      <Selected/>
+      <FreezePanes/>
+      <FrozenNoSplit/>
+      <SplitHorizontal>3</SplitHorizontal>
+      <TopRowBottomPane>3</TopRowBottomPane>
+      <SplitVertical>2</SplitVertical>
+      <LeftColumnRightPane>2</LeftColumnRightPane>
+      <ActivePane>0</ActivePane>
+    </WorksheetOptions>
+  </Worksheet>
+  <Worksheet ss:Name="任務資訊">
+    <Table>
+      <Column ss:Width="30"/><Column ss:Width="140"/><Column ss:Width="50"/>
+      <Column ss:Width="70"/><Column ss:Width="85"/><Column ss:Width="85"/>
+      <Column ss:Width="85"/><Column ss:Width="85"/><Column ss:Width="80"/><Column ss:Width="160"/>
+      ${iHdr}${iRows}
+    </Table>
+  </Worksheet>
+</Workbook>`;
+
+  const blob=new Blob([xml],{type:'application/vnd.ms-excel;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='Gantt_'+todayStr()+'.xls'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  showToast('✅ Excel 已匯出（含 Gantt Chart）');
+}
+
+function xmlEsc(s){
+  return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+}
+
+/* ================================================================
+   EXPORT VBS SCRIPT  (產出 .vbs 執行後在 Excel 建立 Gantt.xlsm)
+================================================================ */
+function exportVBS(){
+  if(!tasks.length){showToast('⚠ 尚無任務');return;}
+  const s = getSettings();
+  const gStart = s.start || todayStr();
+  const gEnd   = s.end   || nDaysLater(45);
+  if(gStart > gEnd){showToast('⚠ 請設定正確的顯示起訖日');return;}
+  if(!s.showMonth && !s.showWW && !s.showDay){
+    alert('請至少勾選一項表頭列顯示項目（月份 / 週別 / 日期）');
+    return;
+  }
+
+  // 將任意字串轉成 VBS ChrW() 拼接（完全迴避編碼問題）
+  function toVbsStr(raw) {
+    const s2 = String(raw ?? '');
+    if (s2 === '') return '""';
+    let parts = [];
+    let buf = '';
+    for (const ch of s2) {
+      const cp = ch.codePointAt(0);
+      if (cp >= 32 && cp <= 126 && ch !== '"' && ch !== "'") {
+        buf += ch;
+      } else if (ch === '"') {
+        if (buf) { parts.push('"' + buf + '"'); buf = ''; }
+        parts.push('Chr(34)');
+      } else {
+        if (buf) { parts.push('"' + buf + '"'); buf = ''; }
+        parts.push('ChrW(' + cp + ')');
+      }
+    }
+    if (buf) parts.push('"' + buf + '"');
+    return parts.join(' & ');
+  }
+
+  // ============================================================
+  // 粒度判斷：有日期→天, 月+週→週, 只有月→月
+  // ============================================================
+  let granularity = 'day';
+  if(!s.showDay && s.showWW) granularity = 'week';
+  if(!s.showDay && !s.showWW && s.showMonth) granularity = 'month';
+
+  const nTasks = tasks.length;
+  let arrRows = '';
+  tasks.forEach((t, i) => {
+    const attPaths = (t.attachments||[]).map(a=>a.path||'').filter(p=>p).join('|');
+    arrRows +=
+      `  taskData(${i}, 0) = ${toVbsStr(t.task)}\r\n` +
+      `  taskData(${i}, 1) = ${toVbsStr(t.priority)}\r\n` +
+      `  taskData(${i}, 2) = ${toVbsStr(t.owner)}\r\n` +
+      `  taskData(${i}, 3) = ${toVbsStr(t.ecdStart)}\r\n` +
+      `  taskData(${i}, 4) = ${toVbsStr(t.ecdEnd)}\r\n` +
+      `  taskData(${i}, 5) = ${toVbsStr(t.acdStart)}\r\n` +
+      `  taskData(${i}, 6) = ${toVbsStr(t.acdEnd)}\r\n` +
+      `  taskData(${i}, 7) = ${toVbsStr(t.status)}\r\n` +
+      `  taskData(${i}, 8) = ${toVbsStr(t.progress ?? '')}\r\n` +
+      `  taskData(${i}, 9) = ${toVbsStr(t.note)}\r\n` +
+      `  taskData(${i}, 10) = ${toVbsStr(t.link || '')}\r\n` +
+      `  taskData(${i}, 11) = ${toVbsStr(attPaths)}\r\n`;
+  });
+
+  const workdays = parseInt(s.workdays || 5);
+  const fileDate = todayStr();
+
+  // ============================================================
+  // 附件路徑 → VBS 陣列（直接存路徑，不需 base64）
+  // ============================================================
+  // 附件路徑 → VBS 陣列（直接存路徑，不需 base64）
+  // 計算最大附件欄數（所有 task 中附件最多的那個）
+  // ============================================================
+  let attVbsBlock = '';
+  let attCount = 0;
+  let maxAttachCols = 0;
+  tasks.forEach((t, i) => {
+    const validAtts = (t.attachments||[]).filter(a=>(a.path||'').trim());
+    if(validAtts.length > maxAttachCols) maxAttachCols = validAtts.length;
+    validAtts.forEach((a) => {
+      attVbsBlock += `  attTask(${attCount}) = ${i}\r\n`;
+      attVbsBlock += `  attName(${attCount}) = ${toVbsStr(a.name)}\r\n`;
+      attVbsBlock += `  attPath(${attCount}) = ${toVbsStr(a.path.trim())}\r\n`;
+      attCount++;
+    });
+  });
+
+  // 取得 Excel 主題配色
+  const xlT = getXlTheme();
+  const xc = xlT.colors;
+
+  const vbs =
+`' ============================================================
+' PMO Gantt Chart Generator  [Theme: ${xlT.name}]
+' ============================================================
+Dim ganttStart, ganttEnd, workdayMode
+ganttStart  = "${gStart}"
+ganttEnd    = "${gEnd}"
+workdayMode = ${workdays}
+Dim nTasks
+nTasks = ${nTasks}
+Dim showMonth, showWW, showDay
+showMonth = ${s.showMonth?'True':'False'}
+showWW    = ${s.showWW?'True':'False'}
+showDay   = ${s.showDay?'True':'False'}
+Dim granularity
+granularity = "${granularity}"
+Dim nAttachments
+nAttachments = ${attCount}
+Dim maxAttachCols
+maxAttachCols = ${maxAttachCols}
+Call BuildGanttXLSM()
+
+Sub BuildGanttXLSM()
+  Dim taskData(${nTasks - 1}, 11)
+
+  ' ============================================================
+  ' 所有變數集中宣告（VBScript 不允許同 Sub 內重複 Dim）
+  ' ============================================================
+  Dim cHdrFG, cHdrBG, cHdrBG2
+  Dim cEcd, cAcd, cDone, cDoneFG, cDoneBand
+  Dim cWkend
+  Dim cLabelBG, cLabelFG
+  Dim cTaskNameBG, cTaskNameFG, cTaskNameDoneBG
+  Dim cProgressBG, cNoteBG
+  Dim fName
+  Dim xlApp, wb, wsG, wsI
+  Dim allDays()
+  Dim dCur, dEnd2, dIdx, totalDays
+  Dim nSlots
+  Dim slotStartIdx(), slotEndIdx(), slotLabel()
+  Dim sd, prevWWs, curWWs, sw, sIdx2, prevMons, curMons, sm, sIdx3
+  Dim fixCols, ci
+  Dim colProgress, colNote, colLink, colAttach, colAttachLast
+  Dim hdrRows, hdrRowMonth, hdrRowWW, hdrRowDay, hr
+  Dim msi, mCol, prevMth, mColStart, di, mth
+  Dim di2, dayNum, isWkEnd
+  Dim wwsi, wCol
+  Dim prevWW, wwColStart, wwLabelV, di3, wkNum, yww, wwlbl
+  Dim sortOrder(), sIdx, doneIdx, si
+  Dim attTask(), attName(), attPath()
+  Dim baseRow, drawIdx, ti
+  Dim tTask, ecdS, ecdE, acdS, acdE, isDone, tProgress, tNote, tLink
+  Dim rowECD, rowACD, cVal
+  Dim slotI, col, hasEcdSlot, hasAcdSlot, dayI, wkE
+  Dim ai2, attIdx, aci, attColLabel
+  Dim hdrs, hi, ri, r
+  Dim desktopPath, savePath
+  Dim engMonths
+
+  ' 英文月名陣列
+  engMonths = Array("", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+${arrRows}
+  ' ============================================================
+  ' 配色定義
+  ' ============================================================
+
+  fName           = "Microsoft JhengHei UI"
+  cHdrFG          = ${xc.cHdrFG}
+  cHdrBG          = ${xc.cHdrBG}
+  cHdrBG2         = ${xc.cHdrBG2}
+  cEcd            = ${xc.cEcd}
+  cAcd            = ${xc.cAcd}
+  cDone           = ${xc.cDone}
+  cDoneFG         = ${xc.cDoneFG}
+  cDoneBand       = ${xc.cDoneBand}
+  cWkend          = ${xc.cWkend}
+  cLabelBG        = ${xc.cLabelBG}
+  cLabelFG        = ${xc.cLabelFG}
+  cTaskNameBG     = ${xc.cTaskNameBG}
+  cTaskNameFG     = ${xc.cTaskNameFG}
+  cTaskNameDoneBG = ${xc.cTaskNameDoneBG}
+  cProgressBG     = ${xc.cProgressBG}
+  cNoteBG         = ${xc.cNoteBG}
+
+  Set xlApp = CreateObject("Excel.Application")
+  xlApp.Visible = False
+  xlApp.DisplayAlerts = False
+
+  Set wb = xlApp.Workbooks.Add
+  Do While wb.Sheets.Count > 1
+    wb.Sheets(wb.Sheets.Count).Delete
+  Loop
+  wb.Sheets(1).Name = "Gantt Chart"
+  Set wsG = wb.Sheets("Gantt Chart")
+  Set wsI = wb.Sheets.Add(, wb.Sheets(wb.Sheets.Count))
+  wsI.Name = "Task Info"
+
+  ' ---- 建立日期陣列 ----
+  dIdx = 0
+  dCur  = CDate(ganttStart)
+  dEnd2 = CDate(ganttEnd)
+  Do While dCur <= dEnd2
+    ReDim Preserve allDays(dIdx)
+    allDays(dIdx) = dCur
+    dCur  = dCur + 1
+    dIdx  = dIdx + 1
+  Loop
+  totalDays = dIdx
+
+  ' ============================================================
+  ' 產生 Slot 陣列（依粒度：day/week/month）
+  ' ============================================================
+  nSlots = 0
+  If granularity = "day" Then
+    nSlots = totalDays
+    ReDim slotStartIdx(nSlots - 1)
+    ReDim slotEndIdx(nSlots - 1)
+    ReDim slotLabel(nSlots - 1)
+    For sd = 0 To totalDays - 1
+      slotStartIdx(sd) = sd
+      slotEndIdx(sd) = sd
+      slotLabel(sd) = CStr(Day(allDays(sd)))
+    Next
+  ElseIf granularity = "week" Then
+    prevWWs = "" : nSlots = 0
+    For sw = 0 To totalDays - 1
+      curWWs = CStr(Year(allDays(sw))) & "-W" & Right("0" & GetISOWeek(allDays(sw)), 2)
+      If curWWs <> prevWWs Then
+        nSlots = nSlots + 1
+        prevWWs = curWWs
+      End If
+    Next
+    ReDim slotStartIdx(nSlots - 1)
+    ReDim slotEndIdx(nSlots - 1)
+    ReDim slotLabel(nSlots - 1)
+    sIdx2 = -1 : prevWWs = ""
+    For sw = 0 To totalDays - 1
+      curWWs = CStr(Year(allDays(sw))) & "-W" & Right("0" & GetISOWeek(allDays(sw)), 2)
+      If curWWs <> prevWWs Then
+        sIdx2 = sIdx2 + 1
+        slotStartIdx(sIdx2) = sw
+        slotEndIdx(sIdx2) = sw
+        slotLabel(sIdx2) = Right(CStr(Year(allDays(sw))), 2) & "." & Right("0" & GetISOWeek(allDays(sw)), 2)
+        prevWWs = curWWs
+      Else
+        slotEndIdx(sIdx2) = sw
+      End If
+    Next
+  Else  ' month
+    prevMons = "" : nSlots = 0
+    For sm = 0 To totalDays - 1
+      curMons = Year(allDays(sm)) & "-" & Right("0" & Month(allDays(sm)), 2)
+      If curMons <> prevMons Then
+        nSlots = nSlots + 1
+        prevMons = curMons
+      End If
+    Next
+    ReDim slotStartIdx(nSlots - 1)
+    ReDim slotEndIdx(nSlots - 1)
+    ReDim slotLabel(nSlots - 1)
+    sIdx3 = -1 : prevMons = ""
+    For sm = 0 To totalDays - 1
+      curMons = Year(allDays(sm)) & "-" & Right("0" & Month(allDays(sm)), 2)
+      If curMons <> prevMons Then
+        sIdx3 = sIdx3 + 1
+        slotStartIdx(sIdx3) = sm
+        slotEndIdx(sIdx3) = sm
+        slotLabel(sIdx3) = engMonths(Month(allDays(sm)))
+        prevMons = curMons
+      Else
+        slotEndIdx(sIdx3) = sm
+      End If
+    Next
+  End If
+
+  ' fixCols: A=Task  B=ECD/ACD標籤  C=ECD迄/Done  → 3欄固定
+  fixCols = 3
+
+  ' ---- 欄寬 ----
+  wsG.Columns(1).ColumnWidth = 24
+  wsG.Columns(2).ColumnWidth = 5
+  wsG.Columns(3).ColumnWidth = 12
+  If granularity = "day" Then
+    For ci = 1 To nSlots
+      wsG.Columns(fixCols + ci).ColumnWidth = 3
+    Next
+  ElseIf granularity = "week" Then
+    For ci = 1 To nSlots
+      wsG.Columns(fixCols + ci).ColumnWidth = 8
+    Next
+  Else
+    For ci = 1 To nSlots
+      wsG.Columns(fixCols + ci).ColumnWidth = 14
+    Next
+  End If
+
+  ' Progress / Note / Link / Attachment 欄位
+  colProgress   = fixCols + nSlots + 1
+  colNote       = fixCols + nSlots + 2
+  colLink       = fixCols + nSlots + 3
+  colAttach     = fixCols + nSlots + 4   ' 第一個附件欄
+  If maxAttachCols < 1 Then
+    colAttachLast = colAttach             ' 至少保留1欄
+  Else
+    colAttachLast = colAttach + maxAttachCols - 1
+  End If
+  wsG.Columns(colProgress).ColumnWidth = 32
+  wsG.Columns(colNote).ColumnWidth     = 32
+  wsG.Columns(colLink).ColumnWidth     = 40
+  For aci = colAttach To colAttachLast
+    wsG.Columns(aci).ColumnWidth = 30
+  Next
+
+  ' ============================================================
+  ' 整張 Gantt 工作表套用字型
+  ' ============================================================
+  wsG.Cells.Font.Name = fName
+
+  ' ============================================================
+  ' 動態表頭列數
+  ' ============================================================
+  hdrRows = 0
+  hdrRowMonth = 0 : hdrRowWW = 0 : hdrRowDay = 0
+  If showMonth Then hdrRows = hdrRows + 1 : hdrRowMonth = hdrRows
+  If showWW    Then hdrRows = hdrRows + 1 : hdrRowWW    = hdrRows
+  If showDay   Then hdrRows = hdrRows + 1 : hdrRowDay   = hdrRows
+
+  For hr = 1 To hdrRows
+    If hr = 1 Then
+      wsG.Rows(hr).RowHeight = 22
+    Else
+      wsG.Rows(hr).RowHeight = 14
+    End If
+  Next
+
+  ' A1:C(hdrRows) 合併 → "Gantt Chart"
+  wsG.Range(wsG.Cells(1,1), wsG.Cells(hdrRows,3)).Merge
+  With wsG.Cells(1,1)
+    .Value = "Gantt Chart"
+    .Font.Bold = True : .Font.Size = 14 : .Font.Color = cHdrFG : .Font.Name = fName
+    .Interior.Color = cHdrBG
+    .HorizontalAlignment = -4108 : .VerticalAlignment = -4108
+  End With
+  With wsG.Range(wsG.Cells(1,1), wsG.Cells(hdrRows,3)).Borders
+    .LineStyle = 1 : .Weight = 2
+  End With
+
+  ' ============================================================
+  ' 月份表頭（依粒度不同處理方式不同）
+  ' ============================================================
+  If showMonth Then
+    If granularity = "month" Then
+      ' 每格就是一個月，直接逐格寫月名
+      For msi = 0 To nSlots - 1
+        mCol = fixCols + msi + 1
+        With wsG.Cells(hdrRowMonth, mCol)
+          .Value = slotLabel(msi)
+          .HorizontalAlignment = -4108
+          .VerticalAlignment = -4108
+          .Font.Bold = True
+          .Font.Color = cHdrFG
+          .Font.Name = fName
+          .Font.Size = 10
+          .Interior.Color = cHdrBG
+          .Borders.LineStyle = 1
+        End With
+      Next
+    Else
+      ' 有日期或有週別：月份要做分組合併
+      prevMth = "" : mColStart = fixCols + 1
+      For di = 0 To nSlots - 1
+        mth = Year(allDays(slotStartIdx(di))) & "-" & Right("0" & Month(allDays(slotStartIdx(di))), 2)
+        If mth <> prevMth Then
+          If prevMth <> "" Then Call WriteRowHeader(wsG, hdrRowMonth, prevMth, mColStart, fixCols + di, cHdrBG, cHdrFG, fName, True)
+          mColStart = fixCols + di + 1 : prevMth = mth
+        End If
+      Next
+      Call WriteRowHeader(wsG, hdrRowMonth, prevMth, mColStart, fixCols + nSlots, cHdrBG, cHdrFG, fName, True)
+    End If
+  End If
+
+  ' ============================================================
+  ' 日期數字表頭（只有 granularity=day 才顯示）
+  ' ============================================================
+  If showDay Then
+    For di2 = 0 To nSlots - 1
+      dayNum  = Day(allDays(slotStartIdx(di2)))
+      isWkEnd = IsWeekendDay(allDays(slotStartIdx(di2)), workdayMode)
+      With wsG.Cells(hdrRowDay, fixCols + di2 + 1)
+        .Value = dayNum
+        .HorizontalAlignment = -4108 : .VerticalAlignment = -4108 : .Font.Size = 8
+        If isWkEnd Then
+          .Interior.Color = cWkend
+          .Font.Color = RGB(80, 80, 80)
+        Else
+          .Interior.Color = cHdrBG2
+          .Font.Color = cHdrFG
+        End If
+        .Borders.LineStyle = 1
+      End With
+    Next
+  End If
+
+  ' ============================================================
+  ' WW 週號表頭
+  ' ============================================================
+  If showWW Then
+    If granularity = "week" Then
+      ' 每格就是一個 WW，直接逐格寫
+      For wwsi = 0 To nSlots - 1
+        wCol = fixCols + wwsi + 1
+        With wsG.Cells(hdrRowWW, wCol)
+          .Value = slotLabel(wwsi)
+          .HorizontalAlignment = -4108
+          .VerticalAlignment = -4108
+          .Font.Bold = True
+          .Font.Color = cHdrFG
+          .Font.Name = fName
+          .Font.Size = 8
+          .Interior.Color = cHdrBG2
+          .Borders.LineStyle = 1
+        End With
+      Next
+    Else
+      ' granularity=day：WW 要做分組合併
+      prevWW = "" : wwColStart = fixCols + 1 : wwLabelV = ""
+      For di3 = 0 To nSlots - 1
+        wkNum = GetISOWeek(allDays(slotStartIdx(di3)))
+        yww   = Year(allDays(slotStartIdx(di3))) & "-W" & Right("0" & wkNum, 2)
+        wwlbl = Right(CStr(Year(allDays(slotStartIdx(di3)))), 2) & "." & Right("0" & wkNum, 2)
+        If yww <> prevWW Then
+          If prevWW <> "" Then Call WriteRowHeader(wsG, hdrRowWW, wwLabelV, wwColStart, fixCols + di3, cHdrBG2, cHdrFG, fName, False)
+          wwColStart = fixCols + di3 + 1 : prevWW = yww : wwLabelV = wwlbl
+        End If
+      Next
+      Call WriteRowHeader(wsG, hdrRowWW, wwLabelV, wwColStart, fixCols + nSlots, cHdrBG2, cHdrFG, fName, False)
+    End If
+  End If
+
+  ' Progress 標題
+  wsG.Range(wsG.Cells(1, colProgress), wsG.Cells(hdrRows, colProgress)).Merge
+  With wsG.Cells(1, colProgress)
+    .Value = "Progress"
+    .Font.Bold = True : .Font.Size = 12 : .Font.Color = cHdrFG : .Font.Name = fName
+    .Interior.Color = cHdrBG : .HorizontalAlignment = -4108 : .VerticalAlignment = -4108
+  End With
+  With wsG.Range(wsG.Cells(1, colProgress), wsG.Cells(hdrRows, colProgress)).Borders
+    .LineStyle = 1 : .Weight = 2
+  End With
+
+  ' Note 標題
+  wsG.Range(wsG.Cells(1, colNote), wsG.Cells(hdrRows, colNote)).Merge
+  With wsG.Cells(1, colNote)
+    .Value = "Risk / Note"
+    .Font.Bold = True : .Font.Size = 12 : .Font.Color = cHdrFG : .Font.Name = fName
+    .Interior.Color = cHdrBG : .HorizontalAlignment = -4108 : .VerticalAlignment = -4108
+  End With
+  With wsG.Range(wsG.Cells(1, colNote), wsG.Cells(hdrRows, colNote)).Borders
+    .LineStyle = 1 : .Weight = 2
+  End With
+
+  ' Link 標題
+  wsG.Range(wsG.Cells(1, colLink), wsG.Cells(hdrRows, colLink)).Merge
+  With wsG.Cells(1, colLink)
+    .Value = "Link"
+    .Font.Bold = True : .Font.Size = 12 : .Font.Color = cHdrFG : .Font.Name = fName
+    .Interior.Color = cHdrBG : .HorizontalAlignment = -4108 : .VerticalAlignment = -4108
+  End With
+  With wsG.Range(wsG.Cells(1, colLink), wsG.Cells(hdrRows, colLink)).Borders
+    .LineStyle = 1 : .Weight = 2
+  End With
+
+  ' Attachment 標題（動態多欄）
+  For aci = colAttach To colAttachLast
+    If maxAttachCols <= 1 Then
+      attColLabel = "Attachment"
+    Else
+      attColLabel = "Attachment " & CStr(aci - colAttach + 1)
+    End If
+    wsG.Range(wsG.Cells(1, aci), wsG.Cells(hdrRows, aci)).Merge
+    With wsG.Cells(1, aci)
+      .Value = attColLabel
+      .Font.Bold = True : .Font.Size = 12 : .Font.Color = cHdrFG : .Font.Name = fName
+      .Interior.Color = cHdrBG : .HorizontalAlignment = -4108 : .VerticalAlignment = -4108
+    End With
+    With wsG.Range(wsG.Cells(1, aci), wsG.Cells(hdrRows, aci)).Borders
+      .LineStyle = 1 : .Weight = 2
+    End With
+  Next
+
+  ' ============================================================
+  ' 任務排序：Done 移至最後
+  ' ============================================================
+  ReDim sortOrder(nTasks - 1)
+  sIdx = 0
+  For si = 0 To nTasks - 1
+    If LCase(Trim(taskData(si, 7))) <> "done" Then
+      sortOrder(sIdx) = si
+      sIdx = sIdx + 1
+    End If
+  Next
+  For si = 0 To nTasks - 1
+    If LCase(Trim(taskData(si, 7))) = "done" Then
+      sortOrder(sIdx) = si
+      sIdx = sIdx + 1
+    End If
+  Next
+
+  ' ============================================================
+  ' 附件路徑陣列準備
+  ' ============================================================
+  If nAttachments > 0 Then
+    ReDim attTask(nAttachments - 1)
+    ReDim attName(nAttachments - 1)
+    ReDim attPath(nAttachments - 1)
+${attVbsBlock}  End If
+
+  ' ============================================================
+  ' 任務列：固定 2 列（ECD/ACD），多附件用多欄
+  ' ============================================================
+  baseRow = hdrRows + 1
+  For drawIdx = 0 To nTasks - 1
+    ti = sortOrder(drawIdx)
+
+    tTask     = taskData(ti, 0)
+    tProgress = taskData(ti, 8)
+    tNote     = taskData(ti, 9)
+    tLink     = taskData(ti, 10)
+    ecdS = "" : ecdE = "" : acdS = "" : acdE = ""
+    If taskData(ti, 3) <> "" Then ecdS = CDate(taskData(ti, 3))
+    If taskData(ti, 4) <> "" Then ecdE = CDate(taskData(ti, 4))
+    If taskData(ti, 5) <> "" Then acdS = CDate(taskData(ti, 5))
+    If taskData(ti, 6) <> "" Then acdE = CDate(taskData(ti, 6))
+    isDone = (LCase(Trim(taskData(ti, 7))) = "done")
+
+    rowECD = baseRow
+    rowACD = baseRow + 1
+
+    ' -- 設定列高 --
+    wsG.Rows(rowECD).RowHeight = 18
+    wsG.Rows(rowACD).RowHeight = 18
+
+    ' -- A 欄：Task 名稱，合併 ECD/ACD 兩列 --
+    wsG.Range(wsG.Cells(rowECD, 1), wsG.Cells(rowACD, 1)).Merge
+    With wsG.Cells(rowECD, 1)
+      .Value = tTask
+      .Font.Bold = True : .Font.Size = 10 : .Font.Name = fName
+      .WrapText = False
+      .VerticalAlignment = -4108 : .HorizontalAlignment = -4131
+      If isDone Then
+        .Font.Color = RGB(255, 255, 255)
+        .Interior.Color = cTaskNameDoneBG
+      Else
+        .Font.Color = cTaskNameFG
+        .Interior.Color = cTaskNameBG
+      End If
+    End With
+    With wsG.Range(wsG.Cells(rowECD, 1), wsG.Cells(rowACD, 1)).Borders
+      .LineStyle = 1 : .Weight = 2
+    End With
+
+    ' -- B 欄：ECD / ACD 標籤 --
+    With wsG.Cells(rowECD, 2)
+      .Value = "ECD" : .HorizontalAlignment = -4108 : .VerticalAlignment = -4108
+      .Font.Bold = True : .Font.Size = 9 : .Font.Name = fName : .Font.Color = cLabelFG
+      .Interior.Color = cLabelBG : .Borders.LineStyle = 1
+    End With
+    With wsG.Cells(rowACD, 2)
+      .Value = "ACD" : .HorizontalAlignment = -4108 : .VerticalAlignment = -4108
+      .Font.Size = 9 : .Font.Name = fName : .Font.Color = cLabelFG
+      .Interior.Color = cLabelBG : .Borders.LineStyle = 1
+    End With
+
+    ' -- C 欄：ECD 結束日 / Done（合併兩列）--
+    wsG.Range(wsG.Cells(rowECD, 3), wsG.Cells(rowACD, 3)).Merge
+    If isDone Then
+      cVal = "Done"
+    ElseIf taskData(ti, 4) <> "" Then
+      cVal = taskData(ti, 4)
+    Else
+      cVal = ""
+    End If
+    With wsG.Cells(rowECD, 3)
+      .Value = cVal
+      .HorizontalAlignment = -4108 : .VerticalAlignment = -4108
+      .Font.Size = 9 : .Font.Name = fName
+      If isDone Then
+        .Font.Bold = True : .Font.Color = cDoneFG : .Interior.Color = cDone
+      Else
+        .Font.Color = cLabelFG : .Interior.Color = cLabelBG
+      End If
+    End With
+    With wsG.Range(wsG.Cells(rowECD, 3), wsG.Cells(rowACD, 3)).Borders
+      .LineStyle = 1 : .Weight = 2
+    End With
+
+    ' -- Gantt 格（以 slot 為單位，固定 2 列）--
+    For slotI = 0 To nSlots - 1
+      col = fixCols + slotI + 1
+      hasEcdSlot = False
+      hasAcdSlot = False
+      For dayI = slotStartIdx(slotI) To slotEndIdx(slotI)
+        If ecdS <> "" And ecdE <> "" Then
+          If allDays(dayI) >= ecdS And allDays(dayI) <= ecdE Then hasEcdSlot = True
+        End If
+        If acdS <> "" And acdE <> "" Then
+          If allDays(dayI) >= acdS And allDays(dayI) <= acdE Then hasAcdSlot = True
+        End If
+      Next
+
+      If granularity = "day" Then
+        wkE = IsWeekendDay(allDays(slotStartIdx(slotI)), workdayMode)
+      Else
+        wkE = False
+      End If
+
+      With wsG.Cells(rowECD, col)
+        .Borders.LineStyle = 1
+        If isDone Then
+          If hasEcdSlot Then
+            .Interior.Color = cDone
+          ElseIf wkE Then
+            .Interior.Color = RGB(210, 210, 210)
+          Else
+            .Interior.Color = cDoneBand
+          End If
+        ElseIf hasEcdSlot Then
+          .Interior.Color = cEcd
+        ElseIf wkE Then
+          .Interior.Color = cWkend
+        Else
+          .Interior.Color = RGB(248, 250, 253)
+        End If
+      End With
+      With wsG.Cells(rowACD, col)
+        .Borders.LineStyle = 1
+        If isDone Then
+          If hasAcdSlot Then
+            .Interior.Color = RGB(112, 173, 71)
+          ElseIf wkE Then
+            .Interior.Color = RGB(210, 210, 210)
+          Else
+            .Interior.Color = cDoneBand
+          End If
+        ElseIf hasAcdSlot Then
+          .Interior.Color = cAcd
+        ElseIf wkE Then
+          .Interior.Color = cWkend
+        Else
+          .Interior.Color = RGB(250, 252, 255)
+        End If
+      End With
+    Next
+
+    ' -- Progress 欄（合併兩列）--
+    wsG.Range(wsG.Cells(rowECD, colProgress), wsG.Cells(rowACD, colProgress)).Merge
+    With wsG.Cells(rowECD, colProgress)
+      .Value = tProgress : .WrapText = True
+      .VerticalAlignment = -4160 : .HorizontalAlignment = -4131
+      .Font.Size = 10 : .Font.Name = fName
+      If isDone Then
+        .Interior.Color = cDoneBand
+      Else
+        .Interior.Color = cProgressBG
+      End If
+    End With
+    With wsG.Range(wsG.Cells(rowECD, colProgress), wsG.Cells(rowACD, colProgress)).Borders
+      .LineStyle = 1 : .Weight = 2
+    End With
+
+    ' -- Note 欄（合併兩列）--
+    wsG.Range(wsG.Cells(rowECD, colNote), wsG.Cells(rowACD, colNote)).Merge
+    With wsG.Cells(rowECD, colNote)
+      .Value = tNote : .WrapText = True
+      .VerticalAlignment = -4160 : .HorizontalAlignment = -4131
+      .Font.Size = 10 : .Font.Name = fName
+      If isDone Then
+        .Interior.Color = cDoneBand
+      Else
+        .Interior.Color = cNoteBG
+      End If
+    End With
+    With wsG.Range(wsG.Cells(rowECD, colNote), wsG.Cells(rowACD, colNote)).Borders
+      .LineStyle = 1 : .Weight = 2
+    End With
+
+    ' -- Link 欄（合併兩列）--
+    wsG.Range(wsG.Cells(rowECD, colLink), wsG.Cells(rowACD, colLink)).Merge
+    If Len(Trim(tLink)) > 0 Then
+      wsG.Hyperlinks.Add wsG.Cells(rowECD, colLink), tLink, , , tLink
+    End If
+    With wsG.Cells(rowECD, colLink)
+      .WrapText = True
+      .VerticalAlignment = -4108 : .HorizontalAlignment = -4131
+      .Font.Size = 9 : .Font.Name = fName
+      If isDone Then
+        .Interior.Color = cDoneBand
+      Else
+        .Interior.Color = RGB(245, 248, 255)
+      End If
+    End With
+    With wsG.Range(wsG.Cells(rowECD, colLink), wsG.Cells(rowACD, colLink)).Borders
+      .LineStyle = 1 : .Weight = 2
+    End With
+
+    ' -- Attachment 欄：每個附件佔一欄（colAttach, colAttach+1...），合併兩列 --
+    attIdx = 0
+    If nAttachments > 0 Then
+      For ai2 = 0 To nAttachments - 1
+        If attTask(ai2) = ti Then
+          aci = colAttach + attIdx
+          wsG.Range(wsG.Cells(rowECD, aci), wsG.Cells(rowACD, aci)).Merge
+          With wsG.Cells(rowECD, aci)
+            .Font.Size = 9 : .Font.Name = fName
+            .WrapText = False
+            .VerticalAlignment = -4108 : .HorizontalAlignment = -4131
+            If isDone Then
+              .Interior.Color = cDoneBand
+            Else
+              .Interior.Color = RGB(255, 252, 245)
+            End If
+          End With
+          wsG.Hyperlinks.Add wsG.Cells(rowECD, aci), attPath(ai2), , , attName(ai2)
+          With wsG.Range(wsG.Cells(rowECD, aci), wsG.Cells(rowACD, aci)).Borders
+            .LineStyle = 1 : .Weight = 2
+          End With
+          attIdx = attIdx + 1
+        End If
+      Next
+    End If
+    ' 剩餘未用附件欄位補空白
+    For aci = colAttach + attIdx To colAttachLast
+      wsG.Range(wsG.Cells(rowECD, aci), wsG.Cells(rowACD, aci)).Merge
+      With wsG.Cells(rowECD, aci)
+        If isDone Then
+          .Interior.Color = cDoneBand
+        Else
+          .Interior.Color = RGB(255, 252, 245)
+        End If
+      End With
+      With wsG.Range(wsG.Cells(rowECD, aci), wsG.Cells(rowACD, aci)).Borders
+        .LineStyle = 1 : .Weight = 2
+      End With
+    Next
+
+    ' -- 更新 baseRow（固定 +2）--
+    baseRow = baseRow + 2
+  Next
+
+  ' ---- 凍結窗格 ----
+  wsG.Activate
+  wsG.Cells(hdrRows + 1, fixCols + 1).Select
+  xlApp.ActiveWindow.FreezePanes = True
+
+
+  ' ---- 附件已存放於桌面 Gantt_Attachments 資料夾，超連結指向該位置 ----
+
+  ' ---- Task Info 工作表 ----
+  wsI.Cells.Font.Name = fName
+  hdrs = Array("ID","Task","Priority","Owner","ECD Start","ECD End","ACD Start","ACD End","Status","Progress","Note","Link","Attachments")
+  For hi = 0 To UBound(hdrs)
+    With wsI.Cells(1, hi + 1)
+      .Value = hdrs(hi) : .Font.Bold = True : .Font.Color = cHdrFG : .Font.Name = fName
+      .Interior.Color = cHdrBG : .Borders.LineStyle = 1
+    End With
+  Next
+  wsI.Columns(1).ColumnWidth = 5  : wsI.Columns(2).ColumnWidth  = 40
+  wsI.Columns(3).ColumnWidth = 10 : wsI.Columns(4).ColumnWidth  = 15
+  wsI.Columns(5).ColumnWidth = 13 : wsI.Columns(6).ColumnWidth  = 13
+  wsI.Columns(7).ColumnWidth = 13 : wsI.Columns(8).ColumnWidth  = 13
+  wsI.Columns(9).ColumnWidth = 14 : wsI.Columns(10).ColumnWidth = 30
+  wsI.Columns(11).ColumnWidth = 30 : wsI.Columns(12).ColumnWidth = 40
+  wsI.Columns(13).ColumnWidth = 30
+
+  For ti = 0 To nTasks - 1
+    r = ti + 2
+    wsI.Cells(r,  1).Value = ti + 1
+    wsI.Cells(r,  2).Value = taskData(ti, 0)
+    wsI.Cells(r,  3).Value = taskData(ti, 1)
+    wsI.Cells(r,  4).Value = taskData(ti, 2)
+    wsI.Cells(r,  5).Value = taskData(ti, 3)
+    wsI.Cells(r,  6).Value = taskData(ti, 4)
+    wsI.Cells(r,  7).Value = taskData(ti, 5)
+    wsI.Cells(r,  8).Value = taskData(ti, 6)
+    wsI.Cells(r,  9).Value = taskData(ti, 7)
+    wsI.Cells(r, 10).Value = taskData(ti, 8)
+    wsI.Cells(r, 11).Value = taskData(ti, 9)
+    If Len(Trim(taskData(ti, 10))) > 0 Then
+      wsI.Hyperlinks.Add wsI.Cells(r, 12), taskData(ti, 10), , , taskData(ti, 10)
+    End If
+    wsI.Cells(r, 13).Value = taskData(ti, 11)
+    For ri = 1 To 13
+      wsI.Cells(r, ri).Borders.LineStyle = 1
+    Next
+  Next
+
+  ' ---- 儲存 ----
+  desktopPath = CreateObject("WScript.Shell").SpecialFolders("Desktop")
+  savePath    = desktopPath & "\\Gantt_${fileDate}.xlsm"
+  wb.SaveAs savePath, 52
+  wb.Close False
+  xlApp.Quit
+  MsgBox "Done! " & Chr(13) & Chr(10) & savePath, 64, "PMO Gantt"
+End Sub
+
+Function IsWeekendDay(d, mode)
+  Dim wd
+  wd = Weekday(d, 2)
+  If mode = 5 Then
+    IsWeekendDay = (wd >= 6)
+  ElseIf mode = 6 Then
+    IsWeekendDay = (wd = 7)
+  Else
+    IsWeekendDay = False
+  End If
+End Function
+
+Function GetISOWeek(d)
+  Dim jan4, jan4WD, startOfW1
+  jan4      = DateSerial(Year(d), 1, 4)
+  jan4WD    = Weekday(jan4, 2)
+  startOfW1 = jan4 - (jan4WD - 1)
+  If d < startOfW1 Then
+    GetISOWeek = GetISOWeek(DateSerial(Year(d) - 1, 12, 31))
+  Else
+    GetISOWeek = Int((d - startOfW1) / 7) + 1
+  End If
+End Function
+
+' 統一表頭寫入 Sub
+Sub WriteRowHeader(ws, rowNum, lbl, c1, c2, bgColor, fgColor, fntName, isMonth)
+  Dim displayLbl, fontSize, mDate
+  If isMonth Then
+    mDate = CDate(lbl & "-01")
+    Select Case Month(mDate)
+      Case 1  : displayLbl = "January"
+      Case 2  : displayLbl = "February"
+      Case 3  : displayLbl = "March"
+      Case 4  : displayLbl = "April"
+      Case 5  : displayLbl = "May"
+      Case 6  : displayLbl = "June"
+      Case 7  : displayLbl = "July"
+      Case 8  : displayLbl = "August"
+      Case 9  : displayLbl = "September"
+      Case 10 : displayLbl = "October"
+      Case 11 : displayLbl = "November"
+      Case 12 : displayLbl = "December"
+    End Select
+    fontSize = 10
+  Else
+    displayLbl = lbl
+    fontSize = 8
+  End If
+  If c2 > c1 Then ws.Range(ws.Cells(rowNum, c1), ws.Cells(rowNum, c2)).Merge
+  With ws.Cells(rowNum, c1)
+    .Value = displayLbl
+    .HorizontalAlignment = -4108
+    .VerticalAlignment = -4108
+    .Font.Bold = True
+    .Font.Color = fgColor
+    .Font.Name = fntName
+    .Font.Size = fontSize
+    .Interior.Color = bgColor
+  End With
+  With ws.Range(ws.Cells(rowNum, c1), ws.Cells(rowNum, c2)).Borders
+    .LineStyle = 1 : .Weight = 2
+  End With
+End Sub
+`;
+
+  // 輸出 UTF-16LE with BOM（Windows Script Host 原生 Unicode 格式）
+  const utf16 = new Uint8Array(2 + vbs.length * 2);
+  utf16[0] = 0xFF; utf16[1] = 0xFE; // BOM
+  for (let i = 0; i < vbs.length; i++) {
+    const cp = vbs.charCodeAt(i);
+    utf16[2 + i * 2]     = cp & 0xFF;
+    utf16[2 + i * 2 + 1] = (cp >> 8) & 0xFF;
+  }
+  const blob = new Blob([utf16], { type: 'text/plain;charset=utf-16le' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = 'Gantt_' + todayStr() + '.vbs';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('✅ VBS 腳本已下載，請在檔案總管中雙擊執行');
+}
+
+/* ================================================================
+   COPY MARKDOWN
+================================================================ */
+function copyMarkdown(){
+  const headers=['ID','Task','Priority','Owner','ECD Start','ECD End','ACD Start','ACD End','Status','Note','Link'];
+  const sep=headers.map(()=>'---');
+  const rows=tasks.map(t=>[t.id,t.task,t.priority,t.owner,t.ecdStart,t.ecdEnd,t.acdStart,t.acdEnd,t.status,t.note,t.link||'']
+    .map(v=>String(v??'').replace(/\|/g,'\\|').replace(/\n/g,' ')));
+  const md=['| '+headers.join(' | ')+' |','| '+sep.join(' | ')+' |',...rows.map(r=>'| '+r.join(' | ')+' |')].join('\n');
+  navigator.clipboard.writeText(md).then(()=>showToast('✅ Markdown 已複製'));
+}
+
+/* ================================================================
+   EXCEL THEME FACTORY + THEME SYSTEM
+   ── Theme 生成器：基於 HSL 色彩空間自動產生完整 colors 物件
+   ── 支援 Variant（Default / Soft / Vivid）
+   ── 同時輸出 VBS RGB(...) 與 CSS rgb() 兩種格式
+================================================================ */
+
+// ── HSL ↔ RGB 轉換工具 ──
+function _hsl2rgb(h,s,l){
+  h=((h%360)+360)%360; s=Math.max(0,Math.min(1,s)); l=Math.max(0,Math.min(1,l));
+  const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2;
+  let r=0,g=0,b=0;
+  if(h<60){r=c;g=x;}else if(h<120){r=x;g=c;}else if(h<180){g=c;b=x;}
+  else if(h<240){g=x;b=c;}else if(h<300){r=x;b=c;}else{r=c;b=x;}
+  return [Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];
+}
+function _rgb2hsl(r,g,b){
+  r/=255;g/=255;b/=255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+  let h=0,s=0,l=(mx+mn)/2;
+  if(d>0){s=d/(1-Math.abs(2*l-1));
+    if(mx===r)h=60*(((g-b)/d)%6);else if(mx===g)h=60*((b-r)/d+2);else h=60*((r-g)/d+4);
+    if(h<0)h+=360;}
+  return [h,s,l];
+}
+function _hex2rgb(hex){hex=hex.replace('#','');if(hex.length===3)hex=hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];return [parseInt(hex.substr(0,2),16),parseInt(hex.substr(2,2),16),parseInt(hex.substr(4,2),16)];}
+function _rgb2hex(r,g,b){return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');}
+function _vbs(r,g,b){return `RGB(${r},${g},${b})`;}
+function _css(r,g,b){return `rgb(${r},${g},${b})`;}
+
+// ── Theme Factory：從 base 參數自動生成完整主題 ──
+function buildTheme(id, name, label, style, baseHex, opts={}){
+  const [br,bg,bb] = _hex2rgb(baseHex);
+  let [bh,bs,bl] = _rgb2hsl(br,bg,bb);
+  const dark = style==='dark'||style==='luxury'||style==='cyber';
+  const minimal = style==='minimal'||style==='print';
+  const pastel = style==='pastel';
+  const luxury = style==='luxury';
+  const cyber = style==='cyber';
+
+  // ── Helper: 用 HSL 微調生成 RGB ──
+  const hsl=(h,s,l)=>_hsl2rgb(h,Math.max(0,Math.min(1,s)),Math.max(0,Math.min(1,l)));
+
+  // Header
+  const hdrS = minimal?0.1 : pastel?0.35 : luxury?bs*0.6 : cyber?0.7 : bs*0.75;
+  const hdrL = luxury?0.14 : cyber?0.12 : dark?0.2 : minimal?0.15 : pastel?0.45 : 0.3;
+  const hdrBG = hsl(bh, hdrS, hdrL);
+  const hdrBG2 = hsl(bh, hdrS*0.85, luxury?hdrL+0.08 : hdrL+0.12);
+  const hdrFG = luxury ? hsl(42, 0.6, 0.72) : [255,255,255]; // 奢華金色文字
+
+  // ECD: green-ish (140°) ← 偏綠
+  const ecdH = opts.ecdH ?? 140;
+  const ecdS = minimal?0.25 : pastel?0.45 : luxury?0.4 : cyber?0.75 : 0.58;
+  const ecdL = cyber?0.5 : dark?0.42 : pastel?0.62 : 0.45;
+  const ecdC = hsl(ecdH, ecdS, ecdL);
+
+  // ACD: warm/orange (30°) ← 偏暖
+  const acdH = opts.acdH ?? 30;
+  const acdS = minimal?0.3 : pastel?0.5 : luxury?0.45 : cyber?0.8 : 0.7;
+  const acdL = cyber?0.55 : dark?0.48 : pastel?0.65 : 0.52;
+  const acdC = hsl(acdH, acdS, acdL);
+
+  // Done: desaturated base
+  const doneS = minimal?0.05 : luxury?0.08 : 0.15;
+  const doneL = dark?0.35 : 0.4;
+  const doneC = hsl(bh, doneS, doneL);
+  const doneFG = luxury ? hsl(42, 0.5, 0.7) : [255,255,255];
+  const doneBandL = dark?0.85 : minimal?0.92 : pastel?0.9 : 0.88;
+  const doneBand = hsl(bh, luxury?0.04 : 0.08, doneBandL);
+
+  // Weekend
+  const wkendL = dark?0.55 : minimal?0.72 : 0.7;
+  const wkend = hsl(0, 0, wkendL);
+
+  // Labels
+  const labelBGL = dark?0.9 : minimal?0.95 : pastel?0.93 : 0.94;
+  const labelBG = hsl(bh, luxury?0.06 : 0.12, labelBGL);
+  const labelFG = hdrBG.slice();
+
+  // Task name
+  const taskNameBG = hdrBG2.slice();
+  const taskNameFG = luxury ? hsl(42, 0.6, 0.72) : [255,255,255];
+  const taskNameDoneBG = hsl(ecdH, 0.35, dark?0.38 : 0.42);
+
+  // Progress / Note backgrounds
+  const progBGL = dark?0.96 : 0.97;
+  const progBG = hsl(luxury?42 : 50, luxury?0.15 : 0.3, progBGL);
+  const noteBG = hsl(luxury?42 : 30, luxury?0.12 : 0.25, progBGL);
+
+  function mkColors(rgb){
+    const c={};
+    const entries=[
+      ['cHdrFG',hdrFG],['cHdrBG',hdrBG],['cHdrBG2',hdrBG2],
+      ['cEcd',ecdC],['cAcd',acdC],
+      ['cDone',doneC],['cDoneFG',doneFG],['cDoneBand',doneBand],
+      ['cWkend',wkend],
+      ['cLabelBG',labelBG],['cLabelFG',labelFG],
+      ['cTaskNameBG',taskNameBG],['cTaskNameFG',taskNameFG],['cTaskNameDoneBG',taskNameDoneBG],
+      ['cProgressBG',progBG],['cNoteBG',noteBG]
+    ];
+    entries.forEach(([k,v])=>{ c[k]=rgb?_vbs(v[0],v[1],v[2]):_css(v[0],v[1],v[2]); });
+    return c;
+  }
+
+  const sw = [hdrBG, hdrBG2, ecdC, acdC, doneC, doneBand].map(c=>_rgb2hex(c[0],c[1],c[2]));
+
+  return { id, name, label, sw, colors: mkColors(true), cssColors: mkColors(false) };
+}
+
+// ── Variant（色彩變體）：Soft / Default / Vivid ──
+const VARIANTS = ['Soft','Default','Vivid'];
+const LS_XL_VARIANT = 'gantt_xl_theme_variant_v1';
+let currentVariant = 'Default';
+
+function applyVariantToColors(colors, variant){
+  if(variant === 'Default') return colors;
+  const result = {};
+  const dS = variant==='Soft'? -0.12 : 0.10;  // 飽和度偏移
+  const dL = variant==='Soft'?  0.06 : -0.05;  // 明度偏移
+  for(const [k,v] of Object.entries(colors)){
+    // 解析 RGB(r,g,b)
+    const m = v.match(/RGB\((\d+),(\d+),(\d+)\)/i);
+    if(!m){ result[k]=v; continue; }
+    const [r,g,b] = [+m[1],+m[2],+m[3]];
+    let [h,s,l] = _rgb2hsl(r,g,b);
+    // FG 白色/金色不動; Band/BG 類只微調明度
+    const isFG = k.endsWith('FG');
+    const isBG = k.includes('BG')||k.includes('Band')||k.includes('Wkend')||k==='cWkend';
+    if(isFG && l>0.65){ result[k]=v; continue; }
+    if(isBG){ l = Math.max(0,Math.min(1, l + dL*0.5)); }
+    else { s = Math.max(0,Math.min(1, s + dS)); l = Math.max(0,Math.min(1, l + dL)); }
+    const [nr,ng,nb] = _hsl2rgb(h,s,l);
+    result[k] = `RGB(${nr},${ng},${nb})`;
+  }
+  return result;
+}
+
+function vbsColorToCss(vbsStr){
+  const m = vbsStr.match(/RGB\((\d+),(\d+),(\d+)\)/i);
+  return m ? `rgb(${m[1]},${m[2]},${m[3]})` : '#888';
+}
+
+// ── 預載主題（18 套） ──
+const XL_THEMES = [
+  // ─── 1. 經典系列 ───
+  buildTheme('xl-navy','深海藍調','沉穩大方・適合正式報告','dark','#1f4976'),
+  buildTheme('xl-slate','冷灰石板','極簡專業・簡潔風格','dark','#2c3e50'),
+  buildTheme('xl-teal','薄荷青翠','清新活潑・科技適用','dark','#005f5f'),
+  buildTheme('xl-rose','玫瑰金典','熱情鮮明・重點突出','dark','#7b2d3e'),
+  buildTheme('xl-olive','橄欖暖棕','自然溫暖・手帳質感','dark','#4a3728'),
+  buildTheme('xl-mono','黑白極簡','無彩黑白・列印友善','print','#333333'),
+  // ─── 2. 無印風格（使用者指定） ───
+  buildTheme('xl-muji','無印良品','暖白留白・低彩度簡潔','minimal','#8c7b6b'),
+  // ─── 3. 星宇航空（使用者指定） ───
+  buildTheme('xl-starlux','星宇航空','奢華深色・金色點綴','luxury','#1a2744',{ecdH:160,acdH:42}),
+  // ─── 4. 擴充系列 ───
+  buildTheme('xl-nordic','北歐極簡','Nordic 淡雅・留白呼吸','minimal','#5b7a8a'),
+  buildTheme('xl-solar','Solarized','護眼經典・長時間閱讀','dark','#2a5a6a',{ecdH:120,acdH:45}),
+  buildTheme('xl-material','Material','Google 風格・活潑現代','dark','#1565c0',{ecdH:150,acdH:25}),
+  buildTheme('xl-pastel','柔霧粉彩','Pastel 柔和・夢幻優雅','pastel','#8e7ca8'),
+  buildTheme('xl-neon','霓虹電子','Cyber 未來・高對比','cyber','#0d1a2d',{ecdH:160,acdH:320}),
+  buildTheme('xl-forest','森林深綠','Forest 自然・沉穩','dark','#1b3a2a',{ecdH:100,acdH:38}),
+  buildTheme('xl-ocean','海洋深藍','Ocean 深邃・冷靜','dark','#0d2b4a',{ecdH:155,acdH:20}),
+  buildTheme('xl-coffee','咖啡拿鐵','Coffee 暖調・舒適','dark','#3e2723',{ecdH:90,acdH:35}),
+  buildTheme('xl-graphite','石墨工業','Graphite 精密・理性','dark','#37474f'),
+  buildTheme('xl-exec','行政深藍','Executive 正式・高級','dark','#1a237e',{ecdH:145,acdH:28}),
+];
+
+const LS_XL_THEME = 'gantt_xl_theme_v1';
+let currentXlThemeId = 'xl-navy';
+
+function getXlTheme(){
+  const base = XL_THEMES.find(t=>t.id===currentXlThemeId) || XL_THEMES[0];
+  // 套用 Variant
+  const colors = applyVariantToColors(base.colors, currentVariant);
+  return { ...base, colors };
+}
+
+function getXlThemeCss(){
+  const base = XL_THEMES.find(t=>t.id===currentXlThemeId) || XL_THEMES[0];
+  const vbsColors = applyVariantToColors(base.colors, currentVariant);
+  // 轉 CSS
+  const css = {};
+  for(const [k,v] of Object.entries(vbsColors)) css[k] = vbsColorToCss(v);
+  return css;
+}
+
+function selectXlTheme(id){
+  currentXlThemeId = id;
+  localStorage.setItem(LS_XL_THEME, id);
+  renderXlThemeUI();
+  renderLegend();
+}
+
+function selectVariant(v){
+  currentVariant = v;
+  localStorage.setItem(LS_XL_VARIANT, v);
+  renderXlThemeUI();
+  renderLegend();
+}
+
+// ── 渲染下拉選單 + 色票預覽 + Variant 按鈕 ──
+function renderXlThemeUI(){
+  // 下拉
+  const sel = document.getElementById('xl-theme-select');
+  if(sel){
+    if(!sel.children.length || sel._built !== XL_THEMES.length){
+      sel.innerHTML = XL_THEMES.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
+      sel._built = XL_THEMES.length;
+    }
+    sel.value = currentXlThemeId;
+  }
+  // 色票預覽
+  const prev = document.getElementById('xl-theme-preview');
+  const th = XL_THEMES.find(t=>t.id===currentXlThemeId)||XL_THEMES[0];
+  if(prev){
+    prev.innerHTML = th.sw.map(c=>`<div class="sw" style="background:${c}" title="${c}"></div>`).join('')
+      + `<span style="font-size:10px;color:var(--text2);margin-left:4px">${th.name}</span>`;
+  }
+  const lbl = document.getElementById('xl-theme-label');
+  if(lbl) lbl.textContent = th.label;
+  // Variant 按鈕
+  const vr = document.getElementById('xl-variant-row');
+  if(vr){
+    vr.innerHTML = VARIANTS.map(v=>
+      `<button class="xl-variant-btn ${v===currentVariant?'active':''}" onclick="selectVariant('${v}')">${v==='Soft'?'🌿 柔和':v==='Vivid'?'🔥 鮮明':'◉ 標準'}</button>`
+    ).join('');
+  }
+}
+
+// ── 動態 Legend（跟隨 XL Theme） ──
+function renderLegend(){
+  const el = document.getElementById('legend-container');
+  if(!el) return;
+  const css = getXlThemeCss();
+  el.innerHTML = [
+    {color:css.cEcd, label:'ECD（預計完成）', border:false},
+    {color:css.cAcd, label:'ACD（實際完成）', border:false},
+    {color:css.cDone, label:'Done（已完成）', border:false},
+    {color:css.cWkend, label:'週末（非工作日）', border:true},
+  ].map(item=>`<div class="legend-item">
+    <div class="legend-box" style="background:${item.color}${item.border?';border:1px solid #999':''}"></div>${item.label}
+  </div>`).join('');
+}
+
+/* ================================================================
+   THEME SYSTEM  (HTML 介面主題，獨立於 Excel 主題)
+================================================================ */
+const THEMES = [
+  {
+    id:'dark-blue', name:'深夜藍調', desc:'Night Blue',
+    bar:'linear-gradient(90deg,#1e3a6e,#4f7cff)',
+    swatches:['#0f1117','#4f7cff','#22c55e','#f59e0b'],
+    vars:{
+      '--bg':'#0f1117','--surface':'#1a1d27','--surface2':'#22263a','--border':'#2e3250',
+      '--accent':'#4f7cff','--accent2':'#7c5cfc','--success':'#22c55e','--warn':'#f59e0b',
+      '--danger':'#ef4444','--text':'#e2e8f0','--text2':'#94a3b8','--text3':'#64748b'
+    }
+  },
+  {
+    id:'midnight-purple', name:'極夜紫霧', desc:'Midnight Purple',
+    bar:'linear-gradient(90deg,#2d1b5e,#a855f7)',
+    swatches:['#0d0b1a','#a855f7','#10b981','#fb923c'],
+    vars:{
+      '--bg':'#0d0b1a','--surface':'#16122b','--surface2':'#1e1840','--border':'#352a5c',
+      '--accent':'#a855f7','--accent2':'#ec4899','--success':'#10b981','--warn':'#fb923c',
+      '--danger':'#f43f5e','--text':'#ede9fe','--text2':'#a78bfa','--text3':'#6d52c0'
+    }
+  },
+  {
+    id:'teal-dark', name:'深海青銀', desc:'Deep Teal',
+    bar:'linear-gradient(90deg,#0f2d2d,#14b8a6)',
+    swatches:['#0a1a1a','#14b8a6','#60a5fa','#fbbf24'],
+    vars:{
+      '--bg':'#0a1a1a','--surface':'#0f2424','--surface2':'#143030','--border':'#1d4040',
+      '--accent':'#14b8a6','--accent2':'#60a5fa','--success':'#34d399','--warn':'#fbbf24',
+      '--danger':'#f87171','--text':'#ccfbf1','--text2':'#5eead4','--text3':'#2dd4bf'
+    }
+  },
+  {
+    id:'charcoal', name:'炭灰極簡', desc:'Charcoal Minimal',
+    bar:'linear-gradient(90deg,#1c1c1c,#6b7280)',
+    swatches:['#111111','#6b7280','#4ade80','#facc15'],
+    vars:{
+      '--bg':'#111111','--surface':'#1a1a1a','--surface2':'#222222','--border':'#333333',
+      '--accent':'#d1d5db','--accent2':'#9ca3af','--success':'#4ade80','--warn':'#facc15',
+      '--danger':'#f87171','--text':'#f9fafb','--text2':'#9ca3af','--text3':'#6b7280'
+    }
+  },
+  {
+    id:'ocean-light', name:'晴空珍珠', desc:'Pearl Ocean',
+    bar:'linear-gradient(90deg,#dbeafe,#3b82f6)',
+    swatches:['#f0f4ff','#3b82f6','#16a34a','#d97706'],
+    vars:{
+      '--bg':'#f0f4ff','--surface':'#ffffff','--surface2':'#e8eeff','--border':'#c7d2fe',
+      '--accent':'#3b82f6','--accent2':'#6366f1','--success':'#16a34a','--warn':'#d97706',
+      '--danger':'#dc2626','--text':'#1e293b','--text2':'#475569','--text3':'#94a3b8'
+    }
+  },
+  {
+    id:'rose-ink', name:'緋紅墨刻', desc:'Rose Ink',
+    bar:'linear-gradient(90deg,#1a0a10,#f43f5e)',
+    swatches:['#0f0a0c','#f43f5e','#fb923c','#facc15'],
+    vars:{
+      '--bg':'#0f0a0c','--surface':'#1a0e12','--surface2':'#241218','--border':'#3f1a22',
+      '--accent':'#f43f5e','--accent2':'#fb923c','--success':'#4ade80','--warn':'#facc15',
+      '--danger':'#f87171','--text':'#fce7f3','--text2':'#fda4af','--text3':'#be185d'
+    }
+  },
+];
+
+const LS_THEME = 'gantt_theme_v1';
+let currentThemeId = 'dark-blue';
+
+function applyTheme(id){
+  const t = THEMES.find(x=>x.id===id) || THEMES[0];
+  currentThemeId = t.id;
+  const root = document.documentElement;
+  Object.entries(t.vars).forEach(([k,v])=>root.style.setProperty(k,v));
+  // 淺色主題特殊處理：select option 背景
+  document.querySelectorAll('style').forEach(s=>{
+    if(s.textContent.includes('select option')){
+      // handled via CSS var already
+    }
+  });
+  localStorage.setItem(LS_THEME, id);
+  // 更新 theme-card active 狀態
+  document.querySelectorAll('.theme-card').forEach(c=>{
+    c.classList.toggle('active', c.dataset.tid===id);
+  });
+}
+
+function buildThemeGrid(){
+  const grid = document.getElementById('theme-grid');
+  if(!grid) return;
+  grid.innerHTML = THEMES.map(t=>`
+    <div class="theme-card ${t.id===currentThemeId?'active':''}" data-tid="${t.id}" onclick="applyTheme('${t.id}');buildThemeGrid()">
+      <div class="theme-card-bar" style="background:${t.bar}"></div>
+      <div class="theme-card-body" style="background:${t.vars['--surface']};color:${t.vars['--text']}">
+        ${t.name}
+        <span style="font-weight:400;opacity:.6;font-size:9px;margin-left:4px">${t.desc}</span>
+      </div>
+      <div class="theme-card-swatches" style="background:${t.vars['--surface2']}">
+        ${t.swatches.map(c=>`<div class="theme-card-swatch" style="background:${c};border:1px solid ${t.vars['--border']}"></div>`).join('')}
+        ${t.id===currentThemeId?`<div style="margin-left:auto;font-size:10px;color:${t.vars['--accent']}">✓ 使用中</div>`:''}
+      </div>
+    </div>`).join('');
+}
+
+function openThemeModal(){
+  buildThemeGrid();
+  document.getElementById('theme-modal').style.display='flex';
+}
+function closeThemeModal(){
+  document.getElementById('theme-modal').style.display='none';
+}
+
+/* ================================================================
+   PROJECT MANAGER  (多專案保存/載入)
+================================================================ */
+const LS_PROJECTS = 'gantt_projects_v2';
+let currentProjectName = '';
+
+function getAllProjects(){
+  try{ return JSON.parse(localStorage.getItem(LS_PROJECTS)||'{}'); }
+  catch{ return {}; }
+}
+function saveAllProjects(obj){
+  localStorage.setItem(LS_PROJECTS, JSON.stringify(obj));
+}
+
+function setCurrentProject(name){
+  currentProjectName = name;
+  const el = document.getElementById('current-project-label');
+  if(el) el.textContent = name ? `📁 ${name}` : '';
+}
+
+function collectCurrentState(){
+  return {
+    tasks, _nextId,
+    settings:{
+      start:document.getElementById('cfg-start').value,
+      end:document.getElementById('cfg-end').value,
+      workdays:document.getElementById('cfg-workdays').value,
+      showMonth:document.getElementById('chk-month').checked,
+      showWW:document.getElementById('chk-ww').checked,
+      showDay:document.getElementById('chk-day').checked
+    },
+    theme: currentThemeId,
+    xlTheme: currentXlThemeId,
+    xlVariant: currentVariant,
+    savedAt: new Date().toLocaleString('zh-TW',{hour12:false})
+  };
+}
+
+function applyProjectData(data){
+  tasks = (data.tasks||[]).map(t=>{
+    // 確保舊專案載入時也有新欄位
+    if(!t.link) t.link = '';
+    if(!t.attachments) t.attachments = [];
+    // 舊版附件格式（dataURL）轉換：只保留有 path 的附件
+    t.attachments = t.attachments
+      .filter(a => a.path && a.path.trim())
+      .map(a => ({ name: a.name, path: a.path }));
+    return t;
+  });
+  _nextId = data._nextId||(Math.max(0,...(tasks.length?tasks.map(t=>t.id):[0]))+1);
+  if(data.settings){
+    const s=data.settings;
+    if(s.start)    document.getElementById('cfg-start').value=s.start;
+    if(s.end)      document.getElementById('cfg-end').value=s.end;
+    if(s.workdays) document.getElementById('cfg-workdays').value=s.workdays;
+    // 表頭勾選還原
+    if(typeof s.showMonth==='boolean') document.getElementById('chk-month').checked=s.showMonth;
+    if(typeof s.showWW==='boolean')    document.getElementById('chk-ww').checked=s.showWW;
+    if(typeof s.showDay==='boolean')   document.getElementById('chk-day').checked=s.showDay;
+  }
+  if(data.theme) applyTheme(data.theme);
+  if(data.xlTheme && XL_THEMES.find(t=>t.id===data.xlTheme)){
+    currentXlThemeId = data.xlTheme;
+    if(data.xlVariant && VARIANTS.includes(data.xlVariant)) currentVariant = data.xlVariant;
+    renderXlThemeUI();
+    renderLegend();
+  }
+  renderTable(); runQA(false);
+}
+
+/* ---- SAVE MODAL ---- */
+function openSaveModal(){
+  const projects = getAllProjects();
+  const names = Object.keys(projects).sort((a,b)=>
+    (projects[b].savedAt||'').localeCompare(projects[a].savedAt||''));
+
+  const input = document.getElementById('save-name-input');
+  input.value = currentProjectName || '';
+
+  const list = document.getElementById('save-project-list');
+  if(!names.length){
+    list.innerHTML=`<div class="modal-empty">尚無已儲存的專案</div>`;
+  } else {
+    list.innerHTML = names.map(n=>`
+      <div class="project-item" onclick="document.getElementById('save-name-input').value='${n.replace(/'/g,"\\'")}'">
+        <div class="project-item-name">📁 ${esc(n)}</div>
+        <div class="project-item-meta">${esc(projects[n].savedAt||'')}<br>${(projects[n].tasks||[]).length} 筆任務</div>
+        <button class="project-item-del" title="刪除此專案" onclick="event.stopPropagation();deleteProject('${n.replace(/'/g,"\\'")}')" >🗑</button>
+      </div>`).join('');
+  }
+  document.getElementById('save-modal').style.display='flex';
+  setTimeout(()=>input.focus(),80);
+}
+function closeSaveModal(){ document.getElementById('save-modal').style.display='none'; }
+
+function doSave(){
+  const name = document.getElementById('save-name-input').value.trim();
+  if(!name){ showToast('⚠ 請輸入專案名稱'); return; }
+  const projects = getAllProjects();
+  projects[name] = collectCurrentState();
+  saveAllProjects(projects);
+  setCurrentProject(name);
+  closeSaveModal();
+  showToast(`  已儲存「${name}」（${tasks.length} 筆任務）`);
+}
+
+function deleteProject(name){
+  const projects = getAllProjects();
+  delete projects[name];
+  saveAllProjects(projects);
+  if(currentProjectName===name) setCurrentProject('');
+  openSaveModal(); // 重新刷新清單
+  showToast(`🗑 已刪除「${name}」`);
+}
+
+/* ---- LOAD MODAL ---- */
+let loadSelectedName = '';
+
+function openLoadModal(){
+  loadSelectedName='';
+  document.getElementById('load-search-input').value='';
+  renderLoadList('');
+  document.getElementById('load-modal').style.display='flex';
+}
+function closeLoadModal(){ document.getElementById('load-modal').style.display='none'; }
+
+function renderLoadList(keyword){
+  const projects = getAllProjects();
+  const kw = (keyword||'').toLowerCase();
+  const names = Object.keys(projects)
+    .filter(n=>n.toLowerCase().includes(kw))
+    .sort((a,b)=>(projects[b].savedAt||'').localeCompare(projects[a].savedAt||''));
+
+  const list = document.getElementById('load-project-list');
+  if(!names.length){
+    list.innerHTML=`<div class="modal-empty">${keyword?'查無符合的專案':'尚無已儲存的專案，請先保存'}</div>`;
+    return;
+  }
+  list.innerHTML = names.map(n=>`
+    <div class="project-item ${n===loadSelectedName?'selected':''}" onclick="selectLoadProject('${n.replace(/'/g,"\\'")}')" >
+      <div class="project-item-name">📁 ${esc(n)}</div>
+      <div class="project-item-meta">
+        ${esc(projects[n].savedAt||'未知時間')}<br>
+        ${(projects[n].tasks||[]).length} 筆任務
+        ${projects[n].theme?`・主題：${projects[n].theme}`:''}
+      </div>
+      <button class="project-item-del" title="刪除此專案"
+        onclick="event.stopPropagation();deleteProjectFromLoad('${n.replace(/'/g,"\\'")}')" >🗑</button>
+    </div>`).join('');
+}
+
+function selectLoadProject(name){
+  loadSelectedName = name;
+  renderLoadList(document.getElementById('load-search-input').value);
+}
+
+function doLoad(){
+  if(!loadSelectedName){ showToast('⚠ 請先選擇專案'); return; }
+  const projects = getAllProjects();
+  const data = projects[loadSelectedName];
+  if(!data){ showToast('❌ 找不到該專案'); return; }
+  applyProjectData(data);
+  setCurrentProject(loadSelectedName);
+  closeLoadModal();
+  showToast(`📂 已載入「${loadSelectedName}」（${tasks.length} 筆任務）`);
+}
+
+function deleteProjectFromLoad(name){
+  const projects = getAllProjects();
+  delete projects[name];
+  saveAllProjects(projects);
+  if(loadSelectedName===name) loadSelectedName='';
+  if(currentProjectName===name) setCurrentProject('');
+  renderLoadList(document.getElementById('load-search-input').value);
+  showToast(`🗑 已刪除「${name}」`);
+}
+
+/* ================================================================
+   TOAST
+================================================================ */
+function showToast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.style.display='block';
+  clearTimeout(el._t); el._t=setTimeout(()=>{el.style.display='none';},3000);
+}
+
+/* ================================================================
+   INIT
+================================================================ */
+(function init(){
+  // 還原 Excel 匯出主題
+  const savedXlTheme = localStorage.getItem(LS_XL_THEME);
+  if(savedXlTheme && XL_THEMES.find(t=>t.id===savedXlTheme)) currentXlThemeId = savedXlTheme;
+  const savedVariant = localStorage.getItem(LS_XL_VARIANT);
+  if(savedVariant && VARIANTS.includes(savedVariant)) currentVariant = savedVariant;
+  renderXlThemeUI();
+  renderLegend();
+
+  // 還原 HTML 介面主題
+  const savedTheme = localStorage.getItem(LS_THEME);
+  if(savedTheme && THEMES.find(t=>t.id===savedTheme)) applyTheme(savedTheme);
+
+  document.getElementById('cfg-start').value=todayStr();
+  document.getElementById('cfg-end').value=nDaysLater(45);
+  renderTable();
+})();
+</script>
+</body>
+</html>
